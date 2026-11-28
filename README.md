@@ -1,7 +1,7 @@
 <p align="center"><img src="src/renderer/media/mixel-mark.png" width="72" alt=""></p>
 <h1 align="center">Mixel Studio</h1>
 <p align="center"><strong>Build games with Codex or DeepSeek Harness. Play every change on your desktop.</strong></p>
-<p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="Mixel Studio promotional art with three illustrated game worlds and the Mixel mascot."></a></p>
+<p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="The Mixel mascot races along a glowing track through a desert canyon, a toy city, and ink-wash mountains."></a></p>
 <p align="center">Windows x64 source preview · 0.2.11-lab7 · <a href="LICENSE">MIT license</a></p>
 <p align="center">
   <a href="#showcase">Showcase</a> ·

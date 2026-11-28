@@ -1,7 +1,7 @@
 <p align="center"><img src="src/renderer/media/mixel-mark.png" width="72" alt=""></p>
 <h1 align="center">Mixel Studio</h1>
 <p align="center"><strong>用 Codex 或 DeepSeek Harness 做游戏，每次改动都能在桌面里试玩。</strong></p>
-<p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="Mixel Studio 宣传图，展示三个游戏世界和 Mixel 机器人。"></a></p>
+<p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="Mixel 机器人驾驶悬浮赛车，发光的赛道串起落日峡谷、玩具城和水墨群山。"></a></p>
 <p align="center">Windows x64 源码预览 · 0.2.11-lab7 · <a href="LICENSE">MIT 许可证</a></p>
 <p align="center">
   <a href="#showcase">游戏展示</a> ·
