@@ -70,6 +70,10 @@ Calabró and is credited under [CC BY 4.0](https://creativecommons.org/licenses/
 in the [Godot press kit](https://godotengine.org/press/). The depicted wordmarks and logos remain
 their owners' marks. Their depiction does not imply affiliation or endorsement.
 
+The four covers in `docs/media/showcase/` are existing Mixel platform artwork for Gulp City 3D,
+Sunskiff Drift 3D, Inkwash Vigil, and Causeway Crush 3D. Their README cards link to the public
+Mixel play pages. Remix library entries list their individual upstream sources and rights notes.
+
 ## Routed tool marks
 
 `src/renderer/media/tools` holds the marks of the tools Genex routes, as genex.games/tools shows

@@ -1,87 +1,147 @@
 <p align="center"><img src="src/renderer/media/mixel-mark.png" width="72" alt=""></p>
 <h1 align="center">Mixel Studio</h1>
-<p align="center"><strong>Build, playtest, and remix games with AI on your desktop.</strong></p>
-<p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="Mixel Studio’s three game worlds and mascot. Codex and DeepSeek Harness are the lab7 agents. Three.js is part of its web workflow. Unreal Engine, Unity, Godot, and Roblox are upstream connectors. Tripo and Meshy are external 3D generators."></a></p>
+<p align="center"><strong>Build games with Codex or DeepSeek Harness. Play every change on your desktop.</strong></p>
+<p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="Mixel Studio promotional art with three illustrated game worlds and the Mixel mascot."></a></p>
 <p align="center">Windows x64 source preview · 0.2.11-lab7 · <a href="LICENSE">MIT license</a></p>
 <p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#agents">Agents</a> ·
   <a href="#showcase">Showcase</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-studio-works">Workflow</a> ·
+  <a href="#agents">Agents</a> ·
   <a href="#engines-and-asset-tools">Engines &amp; 3D tools</a> ·
   <a href="#publishing">Publishing</a> ·
   <a href="#development">Development</a>
 </p>
 <p align="center"><strong>English</strong> · <a href="README.zh-Hans.md">简体中文</a> · <a href="https://mixel.games/create">Mixel web studio</a></p>
 
-Mixel Studio is an open-source game development workspace based on Genex Desktop. Open a local web game, ask **Codex** or **DeepSeek Harness** for a change, then play the result in **Live** without leaving the project.
+Mixel Studio is an open-source game development workspace based on Genex Desktop. Open a local HTML or Three.js project, ask an agent to change the controls, balance a level, or add an asset, then play the result in **Live** beside the conversation. Your game files stay in the folder you choose.
 
-## What Mixel adds
+**What Mixel adds in lab7.** Codex and DeepSeek Harness can work on the same project while Studio keeps a separate session for each. The prompt bar lets you choose whether the agent can read the project, edit inside it, or use full access after confirmation. The Windows preview keeps the existing game and settings profile when upgrading an earlier NewGames Studio installation.
 
-- **Two agents, one project.** Switch between Codex and DeepSeek Harness while working on the same files. Studio keeps each agent’s session and can resume it when you switch back.
-- **You choose what the agent can change.** Use **Read-only** to discuss the game, **Project edits** for changes inside the workspace, or **Full access** after confirming it for the selected agent. New chats start with Project edits by default.
-- **Plan, build, and playtest side by side.** Review a plan before building, follow work in **Builds**, capture ideas in **Design**, and try the result in **Live**.
-- **A path from your desktop to Mixel.** The optional Publisher prepares a private web build for preview and review.
+## Showcase
+
+### Flagship games on Mixel
+
+Click any cover to play in your browser.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://mixel.games/play/gulp-city"><img src="docs/media/showcase/gulp-city.jpg" width="100%" alt="Gulp City 3D cover, a swirling black hole in a colorful toy-block city."></a><br>
+      <strong>Gulp City 3D</strong> · Arcade<br>
+      Swallow cars and houses with a growing black hole, then try to eat the city's tallest building before time runs out.<br>
+      <a href="https://mixel.games/play/gulp-city">Play Gulp City 3D</a>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://mixel.games/play/sunskiff-drift"><img src="docs/media/showcase/sunskiff-drift.jpg" width="100%" alt="Sunskiff Drift 3D cover, a glowing hovercraft in a canyon."></a><br>
+      <strong>Sunskiff Drift 3D</strong> · Racing<br>
+      Drift a hovercraft through canyon turns, chain boost rings, and spend the charge on a fast run.<br>
+      <a href="https://mixel.games/play/sunskiff-drift">Play Sunskiff Drift 3D</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://mixel.games/play/inkwash-vigil"><img src="docs/media/showcase/inkwash-vigil.jpg" width="100%" alt="Inkwash Vigil cover, a fox warrior in an ink-wash landscape."></a><br>
+      <strong>Inkwash Vigil</strong> · Action roguelite<br>
+      Weave a fox monk through waves of ink spirits, choose upgrades, and save a vermilion seal for a crowded screen.<br>
+      <a href="https://mixel.games/play/inkwash-vigil">Play Inkwash Vigil</a>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://mixel.games/play/causeway-crush"><img src="docs/media/showcase/causeway-crush.jpg" width="100%" alt="Causeway Crush 3D cover, a crowd charging toward a stone giant."></a><br>
+      <strong>Causeway Crush 3D</strong> · Runner<br>
+      Pick multiplier gates, grow your squad, and send it charging into a stone giant.<br>
+      <a href="https://mixel.games/play/causeway-crush">Play Causeway Crush 3D</a>
+    </td>
+  </tr>
+</table>
+
+### Find a game to remix
+
+Browse **300+ game references** from OpenGame and independent projects in the [Mixel Remix library](https://mixel.games/remix). Filter by genre or origin, follow the upstream link, and try games with a play link. Check the entry's license and asset notes before reusing code or art. When the license is unverified, use the entry as a design reference. Use [Remix starters](https://mixel.games/create/remix?collection=opengame) to find projects that Mixel makes available as starting points.
+
+To remix an eligible web game locally, get its source from the upstream project, extract it to a working folder and open that folder in Studio. Take a baseline lap in **Live** before asking the agent to change a rule. This makes it easier to tell which parts of the feel survive the change.
 
 ## Quick start
 
-### Work in the Windows app
+### Start the Windows preview from source
 
-1. Start the Windows app from an existing lab7 installation or use the source demo below. The previously built lab7 installer is an unsigned preview and is distributed separately from this source checkout.
-2. Open a local web project or start a new game. In **Settings → Model Providers**, connect [Codex or DeepSeek](#agents).
-3. Pick the model in the game chat, request a small change, and open **Live** to check it.
-
-> Add **R** to restart the current level. Keep the existing controls and tell me how to verify the change in Live.
-
-### Try it from source without signing in
-
-Open PowerShell in this checkout on Windows x64 with Git and **Node.js 24.x** installed.
+Install Git and **Node.js 24.x**, then open PowerShell.
 
 ```powershell
+git clone https://github.com/mixel-games/mixel-desktop.git
+cd mixel-desktop
 npm ci
 $env:STUDIO_FIXTURE_INTERACTIVE = '1'
 npm run studio:dev -- start --profile readme-demo --providers fixture --fixture app-basics
 ```
 
-The demo opens an isolated workspace with scripted model replies. Stop it with `npm run studio:dev -- stop --profile readme-demo`. For a live provider profile, see the [developer field guide](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md).
+The demo opens an isolated workspace with sample projects and scripted model replies, so you can try the interface without a provider account. Stop it with `npm run studio:dev -- stop --profile readme-demo`.
+
+### Make your first change with a live agent
+
+1. Use an existing lab7 installation or start a live profile from the [developer field guide](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md#run-an-owned-development-profile). On Windows x64, source builds can run `npm run deps:deepseek` to install the pinned DeepSeek Harness dependencies.
+2. Open **Create** to start a game or **Open a folder…** to bring an existing project. In **Settings → Model Providers**, connect [Codex or DeepSeek Harness](#agents).
+3. Choose a model in the game chat. Describe one change and what you want to preserve, review the result in **Builds**, and try it in **Live**.
+
+> In this racing game, add a short boost when the player clears three gates in a row. Keep the steering and track layout. Tell me how to trigger the boost and check it in Live.
+
+## How Studio works
+
+| Part of Studio | Use it for |
+| --- | --- |
+| **Chat** | Describe a mechanic, attach a reference, or ask for a plan before committing to a change. |
+| **Live** | Play the current web build inside the workspace and check how a change affects controls, timing, or readability. |
+| **Builds** | Follow the run and review its results or build errors while the agent works. |
+| **Design** | Capture decisions about rules, levels, or references alongside the project. |
+| **Assets** | Inspect the project's media, including GLB models you can use in a scene. |
+
+A good first request gives the agent one rule to change, one constraint to keep, and a test the player can perform. Ask for a plan before changes that affect several systems, such as rewriting both movement and collision.
 
 ## Agents
 
-| Agent | Connect in lab7 |
+| Agent | Connect | Use in a project |
+| --- | --- | --- |
+| **Codex** | Install the Codex CLI and sign in with your own account. Confirm the connection in **Settings → Model Providers**. | Select a Codex model from the game chat's model menu. |
+| **DeepSeek Harness** | Add your DeepSeek API key in **Settings → Model Providers**. Live requests use your DeepSeek API balance. | Select a DeepSeek Harness model from the same menu. |
+
+Switch models from the same game chat to hand off work on the same files. Studio keeps each agent's session and can resume it when you switch back. After switching, check the model name in the prompt bar before sending the next request.
+
+| Permission | When to use it |
 | --- | --- |
-| **Codex** | Install the Codex CLI and sign in with your own account. When it shows as connected in **Settings → Model Providers**, pick a Codex model in the game chat. |
-| **DeepSeek Harness** | Add your own DeepSeek API key in **Settings → Model Providers**, then pick a DeepSeek model in the same chat menu. Live requests use your DeepSeek API balance. |
-
-After upgrading the Windows app to lab7, **GPT-6.2-Sol** and **DeepSeek-V4.1-Flash** returned live responses in the same project using the existing Codex sign-in and saved DeepSeek configuration. Full access is confirmed separately for each agent.
-
-## Showcase
-
-### Signal Garden
-
-In this small web puzzle, tapping a flower changes its neighbors. DeepSeek Harness added **R** to retry, Codex added **U** to undo, and DeepSeek Harness added **N** to advance after solving a level. The changes were tried in Live as work moved between agents.
-
-<p align="center"><img src="docs/media/signal-garden-playtest.png" width="420" alt="Signal Garden running in a playtest, with a three-by-three grid of flowers."></p>
-
-The cover is concept art inspired by Mixel games. Try playable 3D examples such as Gulp City and Sunskiff in the [Mixel web studio](https://mixel.games/create).
+| **Read-only** | Inspect the game or discuss a change before editing. |
+| **Project edits** | Let the agent change files inside the project. This is the default for new chats. |
+| **Full access** | Confirm broader access separately for the selected agent when the task requires it. |
 
 ## Engines and asset tools
 
-| Area | What lab7 supports |
+| Integration | What to expect in lab7 |
 | --- | --- |
-| **Web and Three.js** | Work on local HTML/JavaScript or Three.js projects and play them in the desktop **Live** preview. |
-| **Unreal Engine, Unity, Godot, Roblox Studio** | Genex Desktop includes the source for these connectors. Their native plugins are outside the reviewed lab7 plugin catalog. See [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does) for the upstream workflows. |
-| **Tripo and Meshy** | Generate models in [Tripo](https://www.tripo3d.ai/) or [Meshy](https://www.meshy.ai/) and export them as GLB. Place the file in your project’s `assets/` or `public/assets/` folder to preview it in **Assets**, then reference it from the game. Each generator runs as a separate service. |
+| **HTML, JavaScript, and Three.js** | Open a local web project, work on it with the selected agent, and play the web build in **Live**. |
+| **Unreal Engine, Unity, Godot, and Roblox Studio** | The upstream connector sources are included. See [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does) for each engine's setup and workflow. These native plugins are outside the reviewed lab7 plugin catalog. |
+| **Tripo and Meshy** | Generate a model in [Tripo](https://www.tripo3d.ai/) or [Meshy](https://www.meshy.ai/), export a GLB, and bring it into Studio as a project asset. The generators run as separate services. |
+
+For a model import, put the GLB in `assets/` or `public/assets/` and inspect it in **Assets**. Then reference the file from the scene and check its scale, orientation, and lighting in **Live**.
 
 ## Publishing
 
-The lab7 app can prepare private candidates for eligible web projects using the optional reviewed Publisher. The Publisher package is supplied separately. From this checkout you can still build and preview a web game locally. See [Mixel for developers](https://mixel.games/developers) for browser uploads and agent workflows.
+- **Local iteration.** Playtest your project in **Live** first. For a standalone web build, keep the entry page and its relative asset paths together.
+- **Web upload.** Use the browser upload or the CLI workflow in [Mixel for developers](https://mixel.games/developers). The workflow goes from an upload to a private playable preview, followed by a submission for public review.
+- **Optional desktop Publisher.** The separately supplied lab7 Publisher can prepare a private candidate for an eligible web project.
 
 ## Development
 
-- Use the [developer field guide](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md) for owned profiles, build diagnostics, and live development. From source on Windows x64, `npm run deps:deepseek` restores the pinned DeepSeek Harness dependencies for a live profile.
-- Run `npm run typecheck` for the application and harness. Use `npm test -- <test-file>` for a focused check.
+This repository contains the desktop app source. The existing Windows installer is a separately supplied unsigned preview.
 
-### License and credit
+| I want to… | Start here |
+| --- | --- |
+| Run or debug a local desktop profile | [Developer field guide](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md) |
+| Understand the workspace, builds, and plugins | [Product overview](docs/agent/context.md) |
+| Contribute a fix or documentation | [Contributing](CONTRIBUTING.md) |
+| Report a problem | [GitHub Issues](https://github.com/mixel-games/mixel-desktop/issues) |
+| Report a security issue or understand data handling | [Security](SECURITY.md) · [Desktop privacy](PRIVACY.md) |
 
-Mixel Studio builds on [Genex Desktop v0.2.11](https://github.com/genex-games/genex-desktop/releases/tag/v0.2.11), with upstream development changes through `3673aca158db8320df26a6053d64448ee2ab7d58`. Thanks to the Genex contributors for the desktop foundation. The [MIT license](LICENSE) preserves the upstream copyright. Vendored code, assets and product marks have the terms and attribution listed in [third-party notices](THIRD-PARTY-NOTICES.md).
+Run `npm run typecheck` to check the application and harness, `npm test -- <test-file>` for a focused test, or `npm run verify:context` for documentation and contributor guidance checks.
 
-See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), and [Desktop data and privacy](PRIVACY.md).
+## License and credits
+
+Mixel Studio builds on [Genex Desktop v0.2.11](https://github.com/genex-games/genex-desktop/releases/tag/v0.2.11), with upstream development changes through [`3673aca`](https://github.com/genex-games/genex-desktop/commit/3673aca158db8320df26a6053d64448ee2ab7d58). Thanks to the Genex contributors for the desktop foundation. The [MIT license](LICENSE) retains the upstream copyright. See [third-party notices](THIRD-PARTY-NOTICES.md) for accompanying code, artwork, and product marks.

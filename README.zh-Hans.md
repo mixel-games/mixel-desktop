@@ -1,99 +1,161 @@
 <p align="center"><img src="src/renderer/media/mixel-mark.png" width="72" alt=""></p>
 <h1 align="center">Mixel Studio</h1>
-<p align="center"><strong>用 AI 在桌面上做游戏，边玩边改。</strong></p>
-<p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="Mixel Studio 的三个游戏世界和机器人。lab7 支持 Codex、DeepSeek Harness 与 Three.js 网页工作流。Unreal Engine、Unity、Godot、Roblox 是上游连接器，Tripo 和 Meshy 是外部 3D 生成工具。"></a></p>
+<p align="center"><strong>用 Codex 或 DeepSeek Harness 做游戏，每次改动都能在桌面里试玩。</strong></p>
+<p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="Mixel Studio 宣传图，展示三个游戏世界和 Mixel 机器人。"></a></p>
 <p align="center">Windows x64 源码预览 · 0.2.11-lab7 · <a href="LICENSE">MIT 许可证</a></p>
 <p align="center">
-  <a href="#quick-start">快速开始</a> ·
-  <a href="#agents">接入 Agent</a> ·
   <a href="#showcase">游戏展示</a> ·
+  <a href="#quick-start">快速开始</a> ·
+  <a href="#how-studio-works">创作流程</a> ·
+  <a href="#agents">接入 Agent</a> ·
   <a href="#engines-and-asset-tools">引擎与 3D 工具</a> ·
   <a href="#publishing">发布</a> ·
   <a href="#development">开发</a>
 </p>
-<p align="center"><strong>简体中文</strong> · <a href="README.md">English</a> · <a href="https://mixel.games/create">Mixel 网页工作台</a></p>
+<p align="center"><strong>简体中文</strong> · <a href="README.md">English</a> · <a href="https://mixel.games/zh-cn/create">Mixel 网页工作台</a></p>
 
-Mixel Studio 是基于 Genex Desktop 二次开发的开源游戏工作台。打开本地网页游戏，请 **Codex** 或 **DeepSeek Harness** 改一个玩法，然后在同一个工程的「实时」面板里亲手试玩。
+Mixel Studio 是基于 Genex Desktop 二次开发的开源游戏工作台。打开本地 HTML 或 Three.js 工程，让 Agent 调整操作、改关卡数值或加入新素材，再到聊天旁边的「实时」面板试玩。游戏文件保存在你选择的文件夹。
 
-## Mixel 二开增加了什么
-
-- **两个 Agent 共用一个工程。** Codex 和 DeepSeek Harness 在同一套文件上工作，Studio 分别保存会话，切回时可以接着做。
-- **由你决定改动范围。** 「仅查看」适合讨论，「工程内修改」允许改动工作区内的文件，「完全权限」需要为当前 Agent 单独确认。新对话默认允许工程内修改。
-- **设计、制作、试玩放在一起。** 可以先审方案再动手，在「构建」里跟进进度，在「设计」里整理想法，最后到「实时」里验证改动。
-- **从桌面交到 Mixel。** 可选的发布插件可以准备私有网页构建，先预览，再提交审核。
-
-<a name="quick-start"></a>
-
-## 快速开始
-
-### 使用 Windows 桌面端
-
-1. 已安装 lab7 的用户可以直接启动桌面端，也可以按下文从源码启动演示。现有 lab7 安装包是单独提供的未签名预览版。
-2. 打开已有网页工程或新建游戏，到「设置 → 模型提供方」[接入 Codex 或 DeepSeek](#agents)。
-3. 在游戏聊天里选模型，试着改一个小功能，再打开「实时」面板验证。
-
-> 加一个 **R** 键重开当前关卡。保留原有操作，并告诉我怎么在「实时」里验证。
-
-### 从源码启动免登录演示
-
-在装有 Git 和 **Node.js 24.x** 的 Windows x64 电脑上，在本仓库目录打开 PowerShell。
-
-```powershell
-npm ci
-$env:STUDIO_FIXTURE_INTERACTIVE = '1'
-npm run studio:dev -- start --profile readme-demo --providers fixture --fixture app-basics
-```
-
-演示使用隔离工作区和预设的模型回复。体验完可运行 `npm run studio:dev -- stop --profile readme-demo`。接入真实模型开发时，参见[桌面开发指南](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md)。
-
-<a name="agents"></a>
-
-## 接入 Agent
-
-| Agent | 在 lab7 中接入 |
-| --- | --- |
-| **Codex** | 安装 Codex CLI 并用自己的账号登录。「设置 → 模型提供方」显示已连接后，在游戏聊天里选一个 Codex 模型。 |
-| **DeepSeek Harness** | 在「设置 → 模型提供方」添加自己的 DeepSeek API 密钥，再在同一菜单里选 DeepSeek 模型。真实请求使用你的 DeepSeek API 余额。 |
-
-在 Windows 上覆盖升级到 lab7 后，**GPT-6.2-Sol** 和 **DeepSeek-V4.1-Flash** 在同一个工程里都返回了真实回复，沿用的是原有的 Codex 登录和 DeepSeek 配置。两个 Agent 的完全权限需要分别确认。
+**Mixel 在 lab7 中的改动。** Codex 和 DeepSeek Harness 能在同一个工程里接力，Studio 为两个 Agent 各自保留会话。输入栏可以选择仅查看、工程内修改，或确认后开放完全权限。Windows 预览版从旧版 NewGames Studio 升级时，沿用原来的工程和设置目录。
 
 <a name="showcase"></a>
 
 ## 游戏展示
 
-### Signal Garden
+### Mixel 平台旗舰 Playable
 
-点亮一朵花，会改变相邻花朵的状态。DeepSeek Harness 给这款网页解谜加了 **R** 重试，Codex 补上 **U** 撤销，切回 DeepSeek Harness 后又加了通关后按 **N** 继续。每次改动都在「实时」里试玩过。
+点封面即可在浏览器里开玩。
 
-<p align="center"><img src="docs/media/signal-garden-playtest.png" width="420" alt="Signal Garden 的实际试玩画面，显示三乘三的花朵棋盘。"></p>
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://mixel.games/zh-cn/play/gulp-city"><img src="docs/media/showcase/gulp-city.jpg" width="100%" alt="Gulp City 3D 封面，彩色积木城里的旋转黑洞。"></a><br>
+      <strong>吞噬玩具城 · Gulp City 3D</strong> · 街机<br>
+      拖动黑洞从小汽车和房子吞起，在倒计时结束前长到能吞掉整栋地标摩天楼。<br>
+      <a href="https://mixel.games/zh-cn/play/gulp-city">试玩《吞噬玩具城》</a>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://mixel.games/zh-cn/play/sunskiff-drift"><img src="docs/media/showcase/sunskiff-drift.jpg" width="100%" alt="Sunskiff Drift 3D 封面，一艘发光的悬浮艇飞驰在峡谷中。"></a><br>
+      <strong>浮空峡谷滑流 · Sunskiff Drift 3D</strong> · 竞速<br>
+      驾驶悬浮艇在峡谷里漂移过弯，连续穿过加速环攒能量，冲刺刷纪录。<br>
+      <a href="https://mixel.games/zh-cn/play/sunskiff-drift">试玩《浮空峡谷滑流》</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://mixel.games/zh-cn/play/inkwash-vigil"><img src="docs/media/showcase/inkwash-vigil.jpg" width="100%" alt="Inkwash Vigil 封面，水墨风景中的狐狸侠客。"></a><br>
+      <strong>水墨守夜狐 · Inkwash Vigil</strong> · 动作肉鸽<br>
+      操控狐僧在墨灵潮里走位，从升级中选能力，等怪群围上来再释放朱砂镇魂印。<br>
+      <a href="https://mixel.games/zh-cn/play/inkwash-vigil">试玩《水墨守夜狐》</a>
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://mixel.games/zh-cn/play/causeway-crush"><img src="docs/media/showcase/causeway-crush.jpg" width="100%" alt="Causeway Crush 3D 封面，一支军团正冲向石巨人。"></a><br>
+      <strong>算术军团冲锋 · Causeway Crush 3D</strong> · 跑酷<br>
+      在岔道里选倍率门，把小队滚成一支军团，再冲向终点的石巨人。<br>
+      <a href="https://mixel.games/zh-cn/play/causeway-crush">试玩《算术军团冲锋》</a>
+    </td>
+  </tr>
+</table>
 
-封面是以 Mixel 游戏为灵感绘制的概念图。可以在 [Mixel 网页工作台](https://mixel.games/create) 试玩 Gulp City、Sunskiff 等 3D 示例。
+### 从 Remix 灵感库挑一个起点
+
+[Mixel Remix 灵感库](https://mixel.games/zh-cn/remix)收录了来自 OpenGame 和独立项目的 **300 多个游戏参考条目**。可以按玩法和来源筛选，打开条目的上游链接，有试玩链接的也可以直接开玩。复用代码或素材前，查看对应条目的许可证和素材权利说明。许可尚未核实的条目可用作玩法参考。[Remix 起始工程](https://mixel.games/zh-cn/create/remix?collection=opengame)里可以找到 Mixel 已准备好的起步项目。
+
+想在桌面端改一个允许复用的网页游戏，可以从上游取得源码、解压到工作目录，再在 Studio 中打开。先用「实时」试玩一遍原版，然后让 Agent 只改一条规则，前后对照游戏手感。
+
+<a name="quick-start"></a>
+
+## 快速开始
+
+### 在 Windows 上从源码启动演示
+
+安装 Git 和 **Node.js 24.x**，然后打开 PowerShell。
+
+```powershell
+git clone https://github.com/mixel-games/mixel-desktop.git
+cd mixel-desktop
+npm ci
+$env:STUDIO_FIXTURE_INTERACTIVE = '1'
+npm run studio:dev -- start --profile readme-demo --providers fixture --fixture app-basics
+```
+
+演示使用隔离工作区、示例工程和预设模型回复，无需登录模型账号。体验完可运行 `npm run studio:dev -- stop --profile readme-demo`。
+
+### 用真实 Agent 做第一次改动
+
+1. 启动已安装的 lab7，或按[桌面开发指南](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md#run-an-owned-development-profile)从源码启动真实模型配置。Windows x64 源码版可以运行 `npm run deps:deepseek`，安装锁定版本的 DeepSeek Harness 依赖。
+2. 在「创作」中新建游戏，或用「打开文件夹」导入本地工程。到「设置 → 模型提供方」[接入 Codex 或 DeepSeek Harness](#agents)。
+3. 在游戏聊天里选模型，说明要改什么、保留什么。到「构建」看结果，再到「实时」亲自试玩。
+
+> 给这个竞速游戏加一个短冲刺，连续穿过三道门就触发。保留现有转向手感和赛道布局，告诉我怎么在「实时」里复现。
+
+<a name="how-studio-works"></a>
+
+## 创作流程
+
+| 工作区 | 可以做什么 |
+| --- | --- |
+| **聊天** | 描述玩法、附上参考图，也可以在动手前先让 Agent 出方案。 |
+| **实时** | 在同一个工作区试玩当前网页构建，检查操作、节奏和提示是否符合预期。 |
+| **构建** | 跟进制作进度，查看结果或定位构建错误。 |
+| **设计** | 记录规则、关卡思路和参考资料。 |
+| **素材** | 查看工程的媒体文件，也能预览可用于场景的 GLB 模型。 |
+
+第一次提需求时，给 Agent 一条要改的规则、一个要保留的约束、一个你能亲手验证的动作。涉及移动和碰撞一起调整时，可以先审方案再开始。
+
+<a name="agents"></a>
+
+## 接入 Agent
+
+| Agent | 连接方式 | 在工程中使用 |
+| --- | --- | --- |
+| **Codex** | 安装 Codex CLI 并用自己的账号登录。在「设置 → 模型提供方」确认连接。 | 在游戏聊天的模型菜单中选择 Codex 模型。 |
+| **DeepSeek Harness** | 在「设置 → 模型提供方」添加自己的 DeepSeek API 密钥。真实请求使用你的 DeepSeek API 余额。 | 从同一个菜单中选择 DeepSeek Harness 模型。 |
+
+切换模型后可以在同一工程继续改动。Studio 分别保存两个 Agent 的会话，切回时可以续上。发送下一条需求前，可以先看一眼输入栏显示的模型名。
+
+| 权限 | 适用场景 |
+| --- | --- |
+| **仅查看** | 读工程或讨论方案。 |
+| **工程内修改** | 允许 Agent 修改工作区内的文件。新对话默认使用此模式。 |
+| **完全权限** | 任务确实需要更宽的范围时，为当前 Agent 单独确认。 |
 
 <a name="engines-and-asset-tools"></a>
 
 ## 引擎与 3D 工具
 
-| 范围 | lab7 支持情况 |
+| 集成 | lab7 的使用方式 |
 | --- | --- |
-| **Web 与 Three.js** | 可以在桌面端制作本地 HTML／JavaScript 或 Three.js 工程，用「实时」面板试玩。 |
-| **Unreal Engine、Unity、Godot、Roblox Studio** | 这些连接器的源码来自 Genex Desktop。原生插件未列入 lab7 已审核的插件目录，相关工作流可查阅 [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does)。 |
-| **Tripo 与 Meshy** | 可在 [Tripo](https://www.tripo3d.ai/) 或 [Meshy](https://www.meshy.ai/) 生成模型并导出 GLB。把文件放进工程的 `assets/` 或 `public/assets/`，就能在「素材」里预览，再从游戏代码引用。两项生成服务需单独使用。 |
+| **HTML、JavaScript、Three.js** | 打开本地网页工程，用选定的 Agent 编辑，在「实时」中试玩网页构建。 |
+| **Unreal Engine、Unity、Godot、Roblox Studio** | 仓库保留了上游连接器的源码。各引擎的接入方式见 [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does)。这些原生插件未列入 lab7 已审核的插件目录。 |
+| **Tripo、Meshy** | 在 [Tripo](https://www.tripo3d.ai/) 或 [Meshy](https://www.meshy.ai/) 中生成模型，导出 GLB 后作为工程素材使用。两项工具是独立服务。 |
+
+把 GLB 放进工程的 `assets/` 或 `public/assets/`，先在「素材」中预览，再从游戏场景引用并在「实时」里检查大小、朝向和光照。
 
 <a name="publishing"></a>
 
 ## 发布
 
-lab7 可通过可选的、经审核的发布插件，为符合条件的网页游戏准备私有候选版本。发布插件单独提供。从这份源码仍可在本地制作和预览网页游戏。网页上传和 Agent 工作流见 [Mixel 开发者中心](https://mixel.games/developers)。
+- **本地试玩。** 先在「实时」里验收玩法。准备独立网页版本时，把入口页和相对路径引用的素材一起打包。
+- **网页上传。** 到 [Mixel 开发者中心](https://mixel.games/zh-cn/developers)了解浏览器上传和 CLI。上传后先进入私有试玩，再按需提交公开审核。
+- **桌面发布插件。** 单独提供的 lab7 Publisher 可以为符合条件的网页工程准备私有候选版本。
 
 <a name="development"></a>
 
 ## 开发
 
-- [桌面开发指南](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md) 涵盖开发配置、构建排查和真实模型开发。Windows x64 的源码开发环境可用 `npm run deps:deepseek` 按锁文件恢复 DeepSeek Harness 依赖。
-- 运行 `npm run typecheck` 检查应用和 Harness，用 `npm test -- <test-file>` 运行针对性测试。
+这个仓库提供桌面端源码。现有的 Windows 安装包是单独提供的未签名预览版。
 
-### 许可证与致谢
+| 我想做什么 | 从这里开始 |
+| --- | --- |
+| 运行或调试本地开发配置 | [桌面开发指南](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md) |
+| 了解工作区、构建和插件 | [产品概览](docs/agent/context.md) |
+| 参与修复或完善文档 | [贡献指南](CONTRIBUTING.md) |
+| 反馈问题 | [GitHub Issues](https://github.com/mixel-games/mixel-desktop/issues) |
+| 报告安全问题或了解数据处理 | [安全说明](SECURITY.md) · [桌面端隐私](PRIVACY.md) |
 
-Mixel Studio 基于 [Genex Desktop v0.2.11](https://github.com/genex-games/genex-desktop/releases/tag/v0.2.11)，并纳入截至 `3673aca158db8320df26a6053d64448ee2ab7d58` 的上游开发改动。感谢 Genex 贡献者提供桌面端基础。[MIT 许可证](LICENSE)保留了上游版权声明。随附代码、素材和产品标识的条款和署名见[第三方声明](THIRD-PARTY-NOTICES.md)。
+用 `npm run typecheck` 检查应用和 Harness，用 `npm test -- <test-file>` 跑单项测试，用 `npm run verify:context` 检查项目文档与贡献约定。
 
-另见[参与贡献](CONTRIBUTING.md)、[安全问题报告](SECURITY.md)和[桌面数据与隐私](PRIVACY.md)。
+## 许可证与致谢
+
+Mixel Studio 基于 [Genex Desktop v0.2.11](https://github.com/genex-games/genex-desktop/releases/tag/v0.2.11)，并纳入截至 [`3673aca`](https://github.com/genex-games/genex-desktop/commit/3673aca158db8320df26a6053d64448ee2ab7d58) 的上游开发改动。感谢 Genex 贡献者提供桌面端基础。[MIT 许可证](LICENSE)保留了上游版权声明。随附代码、素材和产品标识的说明见[第三方声明](THIRD-PARTY-NOTICES.md)。
