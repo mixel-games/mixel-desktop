@@ -1,8 +1,9 @@
 <p align="center"><img src="src/renderer/media/mixel-mark.png" width="72" alt=""></p>
 <h1 align="center">Mixel Studio</h1>
 <p align="center"><strong>用 Codex 或 DeepSeek Harness 做游戏，每次改动都能在桌面里试玩。</strong></p>
+<p align="center"><strong><a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab8/Mixel-Studio-0.2.11-lab8-Windows-x64-Setup.exe">下载 Windows x64 安装包</a></strong> · <a href="https://github.com/mixel-games/mixel-desktop/releases/tag/v0.2.11-lab8">发行说明</a> · <a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab8/Mixel-Studio-0.2.11-lab8-SHA256SUMS.txt">SHA-256 校验</a></p>
 <p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="Mixel 机器人驾驶悬浮赛车，发光的赛道串起落日峡谷、玩具城和水墨群山。"></a></p>
-<p align="center">Windows x64 源码预览 · 0.2.11-lab7 · <a href="LICENSE">MIT 许可证</a></p>
+<p align="center">0.2.11-lab8 · Windows 未签名预览版 · <a href="LICENSE">MIT 许可证</a></p>
 <p align="center">
   <a href="#showcase">游戏展示</a> ·
   <a href="#quick-start">快速开始</a> ·
@@ -16,7 +17,7 @@
 
 Mixel Studio 是基于 Genex Desktop 二次开发的开源游戏工作台。打开本地 HTML 或 Three.js 工程，让 Agent 调整操作、改关卡数值或加入新素材，再到聊天旁边的「实时」面板试玩。游戏文件保存在你选择的文件夹。
 
-**Mixel 在 lab7 中的改动。** Codex 和 DeepSeek Harness 能在同一个工程里接力，Studio 为两个 Agent 各自保留会话。输入栏可以选择仅查看、工程内修改，或确认后开放完全权限。Windows 预览版从旧版 NewGames Studio 升级时，沿用原来的工程和设置目录。
+**Mixel 二开的改动。** Codex 和 DeepSeek Harness 能在同一个工程里接力，Studio 为两个 Agent 各自保留会话。输入栏可以选择仅查看、工程内修改，或确认后开放完全权限。Windows 预览版从旧版升级时，沿用原来的工程和设置目录。
 
 <a name="showcase"></a>
 
@@ -83,7 +84,7 @@ npm run studio:dev -- start --profile readme-demo --providers fixture --fixture 
 
 ### 用真实 Agent 做第一次改动
 
-1. 启动已安装的 lab7，或按[桌面开发指南](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md#run-an-owned-development-profile)从源码启动真实模型配置。Windows x64 源码版可以运行 `npm run deps:deepseek`，安装锁定版本的 DeepSeek Harness 依赖。
+1. 启动已安装的 Windows 预览版，或按[桌面开发指南](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md#run-an-owned-development-profile)从源码启动真实模型配置。Windows x64 源码版可以运行 `npm run deps:deepseek`，安装锁定版本的 DeepSeek Harness 依赖。
 2. 在「创作」中新建游戏，或用「打开文件夹」导入本地工程。到「设置 → 模型提供方」[接入 Codex 或 DeepSeek Harness](#agents)。
 3. 在游戏聊天里选模型，说明要改什么、保留什么。到「构建」看结果，再到「实时」亲自试玩。
 
@@ -124,10 +125,10 @@ npm run studio:dev -- start --profile readme-demo --providers fixture --fixture 
 
 ## 引擎与 3D 工具
 
-| 集成 | lab7 的使用方式 |
+| 集成 | Windows 预览版的使用方式 |
 | --- | --- |
 | **HTML、JavaScript、Three.js** | 打开本地网页工程，用选定的 Agent 编辑，在「实时」中试玩网页构建。 |
-| **Unreal Engine、Unity、Godot、Roblox Studio** | 仓库保留了上游连接器的源码。各引擎的接入方式见 [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does)。这些原生插件未列入 lab7 已审核的插件目录。 |
+| **Unreal Engine、Unity、Godot、Roblox Studio** | 仓库保留了上游连接器的源码。各引擎的接入方式见 [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does)。这些原生插件未列入 Windows 预览版已审核的插件目录。 |
 | **Tripo、Meshy** | 在 [Tripo](https://www.tripo3d.ai/) 或 [Meshy](https://www.meshy.ai/) 中生成模型，导出 GLB 后作为工程素材使用。两项工具是独立服务。 |
 
 把 GLB 放进工程的 `assets/` 或 `public/assets/`，先在「素材」中预览，再从游戏场景引用并在「实时」里检查大小、朝向和光照。
@@ -138,13 +139,13 @@ npm run studio:dev -- start --profile readme-demo --providers fixture --fixture 
 
 - **本地试玩。** 先在「实时」里验收玩法。准备独立网页版本时，把入口页和相对路径引用的素材一起打包。
 - **网页上传。** 到 [Mixel 开发者中心](https://mixel.games/zh-cn/developers)了解浏览器上传和 CLI。上传后先进入私有试玩，再按需提交公开审核。
-- **桌面发布插件。** 单独提供的 lab7 Publisher 可以为符合条件的网页工程准备私有候选版本。
+- **桌面发布插件。** 单独提供的 Publisher 可以为符合条件的网页工程准备私有候选版本。
 
 <a name="development"></a>
 
 ## 开发
 
-这个仓库提供桌面端源码。现有的 Windows 安装包是单独提供的未签名预览版。
+这个仓库提供桌面端源码，Windows 预览安装包和校验文件见 [GitHub Releases](https://github.com/mixel-games/mixel-desktop/releases)。
 
 | 我想做什么 | 从这里开始 |
 | --- | --- |

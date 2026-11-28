@@ -1,8 +1,9 @@
 <p align="center"><img src="src/renderer/media/mixel-mark.png" width="72" alt=""></p>
 <h1 align="center">Mixel Studio</h1>
 <p align="center"><strong>Build games with Codex or DeepSeek Harness. Play every change on your desktop.</strong></p>
+<p align="center"><strong><a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab8/Mixel-Studio-0.2.11-lab8-Windows-x64-Setup.exe">Download for Windows x64</a></strong> · <a href="https://github.com/mixel-games/mixel-desktop/releases/tag/v0.2.11-lab8">Release notes</a> · <a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab8/Mixel-Studio-0.2.11-lab8-SHA256SUMS.txt">SHA-256</a></p>
 <p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="The Mixel mascot races along a glowing track through a desert canyon, a toy city, and ink-wash mountains."></a></p>
-<p align="center">Windows x64 source preview · 0.2.11-lab7 · <a href="LICENSE">MIT license</a></p>
+<p align="center">0.2.11-lab8 · Unsigned Windows preview · <a href="LICENSE">MIT license</a></p>
 <p align="center">
   <a href="#showcase">Showcase</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -16,7 +17,7 @@
 
 Mixel Studio is an open-source game development workspace based on Genex Desktop. Open a local HTML or Three.js project, ask an agent to change the controls, balance a level, or add an asset, then play the result in **Live** beside the conversation. Your game files stay in the folder you choose.
 
-**What Mixel adds in lab7.** Codex and DeepSeek Harness can work on the same project while Studio keeps a separate session for each. The prompt bar lets you choose whether the agent can read the project, edit inside it, or use full access after confirmation. The Windows preview keeps the existing game and settings profile when upgrading an earlier NewGames Studio installation.
+**What Mixel adds.** Codex and DeepSeek Harness can work on the same project while Studio keeps a separate session for each. The prompt bar lets you choose whether the agent can read the project, edit inside it, or use full access after confirmation. The Windows preview keeps the existing game and settings profile when upgrading an earlier installation.
 
 ## Showcase
 
@@ -79,7 +80,7 @@ The demo opens an isolated workspace with sample projects and scripted model rep
 
 ### Make your first change with a live agent
 
-1. Use an existing lab7 installation or start a live profile from the [developer field guide](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md#run-an-owned-development-profile). On Windows x64, source builds can run `npm run deps:deepseek` to install the pinned DeepSeek Harness dependencies.
+1. Start the installed Windows preview or use a live profile from the [developer field guide](docs/STUDIO-DEVELOPER-FIELD-GUIDE.md#run-an-owned-development-profile). On Windows x64, source builds can run `npm run deps:deepseek` to install the pinned DeepSeek Harness dependencies.
 2. Open **Create** to start a game or **Open a folder…** to bring an existing project. In **Settings → Model Providers**, connect [Codex or DeepSeek Harness](#agents).
 3. Choose a model in the game chat. Describe one change and what you want to preserve, review the result in **Builds**, and try it in **Live**.
 
@@ -114,10 +115,10 @@ Switch models from the same game chat to hand off work on the same files. Studio
 
 ## Engines and asset tools
 
-| Integration | What to expect in lab7 |
+| Integration | What to expect in the Windows preview |
 | --- | --- |
 | **HTML, JavaScript, and Three.js** | Open a local web project, work on it with the selected agent, and play the web build in **Live**. |
-| **Unreal Engine, Unity, Godot, and Roblox Studio** | The upstream connector sources are included. See [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does) for each engine's setup and workflow. These native plugins are outside the reviewed lab7 plugin catalog. |
+| **Unreal Engine, Unity, Godot, and Roblox Studio** | The upstream connector sources are included. See [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does) for each engine's setup and workflow. These native plugins are outside the reviewed Windows preview plugin catalog. |
 | **Tripo and Meshy** | Generate a model in [Tripo](https://www.tripo3d.ai/) or [Meshy](https://www.meshy.ai/), export a GLB, and bring it into Studio as a project asset. The generators run as separate services. |
 
 For a model import, put the GLB in `assets/` or `public/assets/` and inspect it in **Assets**. Then reference the file from the scene and check its scale, orientation, and lighting in **Live**.
@@ -126,11 +127,11 @@ For a model import, put the GLB in `assets/` or `public/assets/` and inspect it 
 
 - **Local iteration.** Playtest your project in **Live** first. For a standalone web build, keep the entry page and its relative asset paths together.
 - **Web upload.** Use the browser upload or the CLI workflow in [Mixel for developers](https://mixel.games/developers). The workflow goes from an upload to a private playable preview, followed by a submission for public review.
-- **Optional desktop Publisher.** The separately supplied lab7 Publisher can prepare a private candidate for an eligible web project.
+- **Optional desktop Publisher.** The separately supplied Publisher can prepare a private candidate for an eligible web project.
 
 ## Development
 
-This repository contains the desktop app source. The existing Windows installer is a separately supplied unsigned preview.
+This repository contains the desktop app source. Windows preview builds and their checksums are available on [GitHub Releases](https://github.com/mixel-games/mixel-desktop/releases).
 
 | I want to… | Start here |
 | --- | --- |
