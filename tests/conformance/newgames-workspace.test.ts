@@ -8,6 +8,11 @@ import { CoreFact, FolderHolds } from "../../src/shared/project-facts.ts";
 import type { PluginInfo } from "../../src/shared/plugins.ts";
 import { GenexAccountStatus } from "../../src/shared/genex-account.ts";
 import { GENEX_PLUGIN_ID, GENEX_PUBLISH_PANEL } from "../../src/shared/genex.ts";
+import { EngineId } from "../../src/shared/providers.ts";
+import { PermissionMode } from "../../src/shared/permissions.ts";
+import { DeepSeekHarnessEngine } from "../../src/substrate/engines/deepseek-harness.ts";
+import { pending } from "../../src/substrate/engines/deepseek-warm-selection.ts";
+import { coreLite } from "../helpers/core-lite.ts";
 
 test("internal feedback never collects logs or posts to Genex", async () => {
   let reads = 0;
@@ -28,6 +33,54 @@ test("platform handoffs contain only a fixed HTTPS origin and the public page pa
     privacy: "https://mixel.games/privacy",
     terms: "https://mixel.games/terms",
   });
+});
+
+test("switching to Codex commits its access while the previous DeepSeek sandbox retires", {
+  timeout: 15000,
+}, async (t) => {
+  const warning = pending<string>();
+  const lite = await coreLite({
+    onLog: (line) => {
+      if (/DeepSeek.*release/i.test(line)) warning.resolve(line);
+    },
+  });
+  const { core } = lite;
+  const retiring = pending<void>();
+  const deepSeek = new DeepSeekHarnessEngine({
+    engineHome: lite.userData,
+    protectedPaths: [],
+    nodePath: process.execPath,
+    sdkEntry: "unused-fixture",
+    helperPath: "unused-fixture",
+    apiKey: () => null,
+  });
+  const select = t.mock.method(deepSeek, "selectGame", async (chat?: string) => {
+    if (!chat) await retiring.promise;
+  });
+  core.engines.register(deepSeek);
+  const thread = await core.store.createThread({
+    title: "Harness switch",
+    metadata: { kind: "game", project: "switch-harness" },
+  });
+  await core.setPermissionMode(thread, null, EngineId.DeepSeekHarness);
+  await core.setPermissionMode(thread, PermissionMode.Bypass, EngineId.DeepSeekHarness);
+
+  t.signal.addEventListener("abort", () => retiring.reject(new Error("Fixture release deadline")), { once: true });
+  try {
+    await core.setPermissionMode(thread, null, EngineId.Codex);
+    assert.deepEqual(select.mock.calls.at(-1)?.arguments, [], "the previous sandbox is retiring");
+    const { metadata } = await core.store.getRecord(thread);
+    assert.ok(metadata);
+    assert.equal(metadata.permissionEngine, EngineId.Codex);
+    assert.equal(metadata.permissionMode, PermissionMode.Auto, "DeepSeek's full access does not transfer");
+
+    retiring.reject(new Error("Windows did not confirm sandbox release"));
+    assert.match(await warning.promise, /DeepSeek.*release/i);
+    assert.equal((await core.store.getRecord(thread)).metadata?.permissionEngine, EngineId.Codex);
+  } finally {
+    retiring.resolve();
+    await lite.close();
+  }
 });
 const web = [{ id: CoreFact.WebGame, path: "." }];
 function plugin(id: string, enabled: boolean, panel = "publisher"): PluginInfo {

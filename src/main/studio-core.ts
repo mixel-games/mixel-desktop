@@ -2947,8 +2947,15 @@ export class StudioCore {
           if (!this.engines.has(EngineId.DeepSeekHarness)) return;
           const dsh = this.engines.get(EngineId.DeepSeekHarness);
           if (!(dsh instanceof DeepSeekHarnessEngine)) return;
-          if (engine === EngineId.DeepSeekHarness) await dsh.selectGame(threadId, this.games.dirFor(project), access);
-          else await dsh.selectGame();
+          if (engine === EngineId.DeepSeekHarness) {
+            await dsh.selectGame(threadId, this.games.dirFor(project), access);
+            return;
+          }
+          // Codex has its own sandbox. Detach the idle DeepSeek worker now, leaving its release
+          // barrier in place for the next DeepSeek selection without blocking Codex's access.
+          void dsh.selectGame().catch(() => {
+            this.options.onLog?.("[core] DeepSeek warm sandbox release could not be confirmed.", "stderr");
+          });
         },
       );
     }
