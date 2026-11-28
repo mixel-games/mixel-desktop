@@ -1,0 +1,641 @@
+/**
+ * The Publish dialog's view of Genex's publish record: where the game is (not online, draft only,
+ * public), the running attempt's steps, how the last one ended, and the one press the next step
+ * needs. What Publish asks for first (a Genex account; the plugin may be off), what Multiplayer asks
+ * for (the plugin on), whether to ask the game's chat for a Genex cover, whether Studio puts Publish
+ * on the strip itself, which games get none (an Unreal game) and whether the chat's cover card
+ * offers Publish are decided here too.
+ * Pure, so the dialog only draws it.
+ */
+import {
+  cleanGenexTitle,
+  defaultGenexTitle,
+  GENEX_PLUGIN_ID,
+  GENEX_PUBLISH_PANEL,
+  GenexAction,
+  GenexCoverOutcome,
+  ownerChoseCover,
+  type GenexCoverRecord,
+  GenexHostedStatus,
+  GenexPublishJobState,
+  GenexPublishKind,
+  GenexPublishPhase,
+  type GenexPublishJob,
+  type GenexPublishState,
+  type GenexSendProgress,
+} from "../../../../shared/genex.ts";
+import { type PluginToolbarEntry, toolbarItems } from "../../../../shared/plugin-toolbar.ts";
+import type { PluginInfo } from "../../../../shared/plugins.ts";
+import type { FactRef, FolderHolds, GameKind } from "../../../../shared/project-facts.ts";
+import { publishesAsWebGame } from "../../../../shared/project-workspace.ts";
+import { MINUTE_MS } from "../../../../shared/duration.ts";
+import { isBlankStill } from "../../../../shared/preview-contract.ts";
+import { t } from "../../../../shared/i18n.ts";
+import { FEEDBACK_TEXT_MAX_CHARS, type FeedbackDraft, FeedbackScreen } from "../../../../shared/feedback.ts";
+import { relativeTime } from "../../../chat-labels.ts";
+import { type StepState, stepStateAt } from "../../../ui/step-bar.ts";
+import { GENEX_WORDS, REVIEW_WORDS } from "../../../words.ts";
+import {
+  appKey,
+  GenexAppReview,
+  GenexGameReview,
+  type GenexReviewApp,
+  type GenexReviewRecord,
+} from "../../../../shared/genex-review.ts";
+import { checkingSince } from "./review-card-view.ts";
+
+const WORDS = GENEX_WORDS.publish;
+
+/** Where the game is on Genex. */
+export const PublishStage = { None: "none", Draft: "draft", Public: "public" } as const;
+export type PublishStage = (typeof PublishStage)[keyof typeof PublishStage];
+
+/** A step of a publish attempt as the progress bar names it: the draft is tested before it goes live. */
+export const GenexPublishStep = {
+  Prepare: "prepare",
+  Upload: "upload",
+  Test: "test",
+  /** Genex's check of an app before players get it: an apps-only publish has it in place of the test. */
+  Check: "check",
+  Live: "live",
+} as const;
+export type GenexPublishStep = (typeof GenexPublishStep)[keyof typeof GenexPublishStep];
+
+/**
+ * Which step each phase belongs to; the finished phases belong to none. An upload whose outcome
+ * is not known yet is still being checked: it stands on the test.
+ */
+const PHASE_STEP: Partial<Record<GenexPublishPhase, GenexPublishStep>> = {
+  [GenexPublishPhase.Checking]: GenexPublishStep.Prepare,
+  [GenexPublishPhase.Exporting]: GenexPublishStep.Prepare,
+  [GenexPublishPhase.CreatingProject]: GenexPublishStep.Prepare,
+  [GenexPublishPhase.Uploading]: GenexPublishStep.Upload,
+  [GenexPublishPhase.VerifyingDeployment]: GenexPublishStep.Test,
+  [GenexPublishPhase.Unresolved]: GenexPublishStep.Test,
+  [GenexPublishPhase.Promoting]: GenexPublishStep.Live,
+  [GenexPublishPhase.Listing]: GenexPublishStep.Live,
+};
+
+/** A test running longer than this is "Still testing": Genex usually serves a new build well within it. */
+export const SLOW_TEST_MS = 2 * MINUTE_MS;
+/** Genex's check of an app taking longer than this says so, and that a person reviews it if it can't finish. */
+export const SLOW_CHECK_MS = 15 * MINUTE_MS;
+
+/** One step on the progress bar. */
+export interface StepView {
+  step: GenexPublishStep;
+  label: string;
+  state: StepState;
+}
+
+/** How the last attempt ended, as the dialog tells it: nothing to tell, working, or failed. */
+export const PublishOutcome = {
+  Idle: "idle",
+  Running: "running",
+  Failed: "failed",
+} as const;
+export type PublishOutcome = (typeof PublishOutcome)[keyof typeof PublishOutcome];
+
+/** The banner's status chip: quiet while not published, green once live, red after a failed attempt. */
+export const ChipTone = { Quiet: "quiet", Live: "live", Failed: "failed" } as const;
+export type ChipTone = (typeof ChipTone)[keyof typeof ChipTone];
+
+/** A button the dialog offers: its words, the action it runs, and its aria-label (kept for smoke checks). */
+export interface PublishButton {
+  label: string;
+  action: string;
+  args?: Record<string, unknown>;
+  ariaLabel: string;
+}
+
+/** Everything the dialog draws. */
+export interface PublishView {
+  /** How far the build or its source is on the way up; absent when nothing is being sent or the CLI says nothing of it. */
+  progress?: GenexSendProgress;
+  stage: PublishStage;
+  /** The line under Publish: who can play it. */
+  intro: string;
+  outcome: PublishOutcome;
+  /** An attempt is going, including one whose upload Studio is still checking. */
+  running: boolean;
+  /** Studio does not know yet whether the upload reached Genex. */
+  unresolved: boolean;
+  /** The test is taking longer than usual, or the outcome is not known yet: "Still testing". */
+  slow: boolean;
+  /** What the running attempt is doing, for the busy button. */
+  phase: string;
+  startedAt: string | null;
+  steps: StepView[];
+  /** Where the game is, on the banner; none while an attempt runs (the button says it). */
+  chip: { tone: ChipTone; text: string } | null;
+  primary: PublishButton;
+  /** Publish again, while Studio cannot tell whether the last upload reached Genex. */
+  again: PublishButton | null;
+  /** Review Genex's terms in the browser: the one press while they are not accepted. */
+  terms: PublishButton | null;
+  canPublish: boolean;
+  /** Something the person must do first (accept Genex's terms); never a failed attempt's raw error. */
+  problems: string[];
+  /** A failed attempt in one line, and the raw detail its report carries. */
+  failure: { text: string; details: string } | null;
+  /** The link anyone can play, once the game is public. */
+  link: string | null;
+  /** The tested draft's address while players do not have it yet ({@link testLinkOf}); null otherwise. */
+  testLink: string | null;
+  /** The game has no Genex cover yet and its owner chose none: Studio takes one as the dialog opens. */
+  needsCover: boolean;
+  /** Whether the banner offers Another cover: the plugin keeps covers, nothing runs, and the owner chose none. */
+  canAskCover: boolean;
+  /** The game would go out with no picture: no cover to send, and none on Genex ({@link goesWithoutCover}). */
+  withoutCover: boolean;
+  /** Genex checks the game's apps now: when the last was sent, and whether it takes longer than usual. */
+  check: { since: string; slow: boolean; person: boolean } | null;
+}
+
+export const isListed = (state: GenexPublishState): boolean => state.status === GenexHostedStatus.Published;
+
+/** Whether an attempt is still going, including one whose upload outcome is not known yet. */
+export const isLive = (job: GenexPublishJob | undefined): boolean =>
+  job?.state === GenexPublishJobState.Running || job?.state === GenexPublishJobState.Unresolved;
+
+/** The steps an attempt takes: a publish prepares, uploads, tests and goes live; a draft stops after its test. */
+export function publishSteps(job: GenexPublishJob): GenexPublishStep[] {
+  const steps = [GenexPublishStep.Prepare, GenexPublishStep.Upload, GenexPublishStep.Test];
+  return job.kind === GenexPublishKind.Draft ? steps : [...steps, GenexPublishStep.Live];
+}
+
+/** The progress bar: the steps before the running one done, the running one current. */
+function stepViews(job: GenexPublishJob | undefined, running: boolean): StepView[] {
+  if (!job || !running) return [];
+  const steps = publishSteps(job);
+  const current = PHASE_STEP[job.phase];
+  const at = current ? steps.indexOf(current) : -1;
+  return steps.map((step, index) => ({
+    step,
+    label: WORDS.step[step],
+    state: stepStateAt(index, at),
+  }));
+}
+
+/** Where the game is: public once listed, a draft once it has a page, else not online. */
+function stageOf(state: GenexPublishState): PublishStage {
+  if (isListed(state)) return PublishStage.Public;
+  return state.slug ? PublishStage.Draft : PublishStage.None;
+}
+
+/** How the record's last attempt ended, for the dialog. */
+function outcomeOf(job: GenexPublishJob | undefined, running: boolean): PublishOutcome {
+  if (running) return PublishOutcome.Running;
+  return job?.state === GenexPublishJobState.Failed ? PublishOutcome.Failed : PublishOutcome.Idle;
+}
+
+/** The banner's chip: where the game is, or that the last attempt failed; none while one runs. */
+function chipOf(state: GenexPublishState, outcome: PublishOutcome, now: number): PublishView["chip"] {
+  if (outcome === PublishOutcome.Running) return null;
+  if (outcome === PublishOutcome.Failed) return { tone: ChipTone.Failed, text: WORDS.chipFailed };
+  if (!isListed(state)) return { tone: ChipTone.Quiet, text: WORDS.chipNone };
+  const text = state.lastPublishAt ? WORDS.chipLive(relativeTime(state.lastPublishAt, now)) : WORDS.chipLiveUndated;
+  return { tone: ChipTone.Live, text };
+}
+
+/** Whether the attempt is taking longer than usual: its outcome is unknown, or its test outran {@link SLOW_TEST_MS}. */
+function isSlow(job: GenexPublishJob | undefined, unresolved: boolean, now: number): boolean {
+  if (unresolved) return true;
+  const testing = job?.state === GenexPublishJobState.Running && PHASE_STEP[job.phase] === GenexPublishStep.Test;
+  // From when the upload ended, where the record says: a long upload is not a slow test.
+  return testing && now - Date.parse(job.uploadedAt ?? job.startedAt) > SLOW_TEST_MS;
+}
+
+/** Publish again, while Studio cannot tell whether the last upload reached Genex. */
+function againButton(job: GenexPublishJob | undefined, unresolved: boolean): PublishButton | null {
+  if (!job || !unresolved) return null;
+  return {
+    label: WORDS.publishAgain,
+    action: GenexAction.PublishAllowUpload,
+    args: { jobId: job.id },
+    ariaLabel: t("Publish again without waiting for the last upload"),
+  };
+}
+
+/** A failed attempt in one line; the raw error and check stay as details for its report. */
+function failureOf(outcome: PublishOutcome, state: GenexPublishState, job: GenexPublishJob | undefined) {
+  if (outcome !== PublishOutcome.Failed) return null;
+  const details = [job?.error ?? state.lastError, job?.checkError].filter(Boolean).join("\n");
+  return { text: isListed(state) ? WORDS.failedKept : WORDS.failedText, details };
+}
+
+/**
+ * Whether Studio should take the game's Genex cover as the dialog opens: the record has its cover,
+ * no shot is kept, none is being sent, no publish is running (it shoots the cover itself), and the
+ * owner chose none on genex.games.
+ */
+export function needsCover(state: GenexPublishState): boolean {
+  const cover = state.cover;
+  if (!cover || cover.shot) return false;
+  return canAskCover(state);
+}
+
+/** Answers whose frame Genex shows as the game's cover now. */
+const SHOWN_ON_GENEX = new Set<GenexCoverOutcome>([GenexCoverOutcome.Applied]);
+
+/** Whether the last answer left a cover Genex shows: one it applied, then or when these bytes were first sent. */
+const genexShowsCover = (cover: GenexCoverRecord): boolean => {
+  const last = cover.last;
+  if (!last) return false;
+  return SHOWN_ON_GENEX.has(last.kind) || (last.settled !== undefined && SHOWN_ON_GENEX.has(last.settled));
+};
+
+/**
+ * Whether the game would go out with no picture: the plugin keeps covers, nothing runs, the owner
+ * chose none, Genex shows none from an earlier send, and Studio keeps no frame that is a picture
+ * (none, or only a blank or loading screen Genex would refuse).
+ */
+export function goesWithoutCover(state: GenexPublishState): boolean {
+  const cover = state.cover;
+  if (!cover || !canAskCover(state) || genexShowsCover(cover)) return false;
+  return !cover.shot || isBlankStill(cover.shot.stats);
+}
+
+/** Whether a new cover may be asked for now: the plugin keeps covers, nothing runs, and the owner chose none. */
+export function canAskCover(state: GenexPublishState): boolean {
+  const cover = state.cover;
+  if (!cover || cover.sending || isLive(state.job)) return false;
+  return !ownerChoseCover(cover.last);
+}
+
+/** The frames the banner flips between, newest first, and which of them is the kept shot (-1: none of them). */
+export function coverChoices(record: GenexCoverRecord | undefined): { shas: string[]; index: number } {
+  const shas = (record?.candidates ?? []).map((shot) => shot.sha256);
+  return { shas, index: record?.shot ? shas.indexOf(record.shot.sha256) : -1 };
+}
+
+/** The frame an arrow lands on, `step` places along (older is +1), wrapping round; null with nothing to flip to. */
+export function flipCover(choices: { shas: string[]; index: number }, step: 1 | -1): string | null {
+  const { shas, index } = choices;
+  if (shas.length < 2) return null;
+  const from = index < 0 ? 0 : index;
+  return shas[(from + step + shas.length) % shas.length] ?? null;
+}
+
+/** How far a running attempt's send is, as `{ progress }` to spread into the view; nothing when it says none. */
+const sendProgressOf = (job: GenexPublishJob | undefined, running: boolean): Pick<PublishView, "progress"> =>
+  running && job?.progress ? { progress: job.progress } : {};
+
+/** The dialog's view of a publish record, at `now`. */
+export function publishView(state: GenexPublishState, now = Date.now()): PublishView {
+  const job = state.job;
+  const running = isLive(job);
+  const unresolved = job?.phase === GenexPublishPhase.Unresolved;
+  const slow = running && isSlow(job, unresolved, now);
+  const stage = stageOf(state);
+  const listed = stage === PublishStage.Public;
+  const outcome = outcomeOf(job, running);
+  const failed = outcome === PublishOutcome.Failed;
+  return {
+    stage,
+    intro: WORDS.intro,
+    outcome,
+    running,
+    unresolved,
+    slow,
+    phase: job && running ? (slow && WORDS.stillTesting) || WORDS.phase[job.phase] : "",
+    startedAt: running && job ? job.startedAt : null,
+    ...sendProgressOf(job, running),
+    steps: stepViews(job, running),
+    chip: chipOf(state, outcome, now),
+    primary: {
+      label: (failed && WORDS.tryAgain) || (listed && WORDS.updatePublic) || WORDS.publishToWeb,
+      action: GenexAction.PublishGallery,
+      ariaLabel: t("Publish this game on Genex"),
+    },
+    again: againButton(job, unresolved),
+    terms:
+      state.terms?.accepted === false
+        ? { label: WORDS.reviewTerms, action: GenexAction.Terms, ariaLabel: WORDS.reviewTerms }
+        : null,
+    canPublish: state.connected && !running,
+    problems: state.terms?.accepted === false ? [WORDS.termsNote] : [],
+    failure: failureOf(outcome, state, job),
+    link: listed ? (state.galleryUrl ?? null) : null,
+    testLink: testLinkOf(state, listed),
+    needsCover: needsCover(state),
+    canAskCover: canAskCover(state),
+    withoutCover: goesWithoutCover(state),
+    check: null,
+  };
+}
+
+/** The steps of an apps-only publish: Genex checks its apps before they go live; an admin's go at once. */
+const APPS_STEPS: readonly GenexPublishStep[] = [
+  GenexPublishStep.Prepare,
+  GenexPublishStep.Upload,
+  GenexPublishStep.Check,
+  GenexPublishStep.Live,
+];
+const ADMIN_STEPS: readonly GenexPublishStep[] = [
+  GenexPublishStep.Prepare,
+  GenexPublishStep.Upload,
+  GenexPublishStep.Live,
+];
+
+/** Where an apps-only publish stands on its steps: a running job's phase, or Genex's check after it. */
+function appsStepAt(view: PublishView, phase: GenexPublishPhase | undefined, checking: boolean): GenexPublishStep {
+  if (checking && !view.running) return GenexPublishStep.Check;
+  return phase === GenexPublishPhase.Uploading ? GenexPublishStep.Upload : GenexPublishStep.Prepare;
+}
+
+/** The chip a game's review puts on the banner, when it has one to say. */
+const REVIEW_CHIP: Partial<Record<GenexGameReview, { tone: ChipTone; text: string }>> = {
+  [GenexGameReview.TakenDown]: { tone: ChipTone.Failed, text: REVIEW_WORDS.dialog.chipTakenDown },
+  [GenexGameReview.NotApproved]: { tone: ChipTone.Failed, text: REVIEW_WORDS.dialog.chipNotApproved },
+  [GenexGameReview.WithPerson]: { tone: ChipTone.Quiet, text: REVIEW_WORDS.dialog.chipReview },
+  [GenexGameReview.Checking]: { tone: ChipTone.Quiet, text: REVIEW_WORDS.dialog.chipReview },
+};
+
+/** Where the publish-open action sends the browser (the plugin's `PublishLinkTarget`). */
+export const LinkTarget = { Gallery: "gallery" } as const;
+
+/**
+ * The chip a game's review puts on its banner. A game with only apps says In review, Not approved or
+ * Taken down; a game with a web version keeps the web game's chip, except Taken down, which hides the
+ * whole game: its apps' review shows on their rows and in the card.
+ */
+const reviewChip = (record: GenexReviewRecord | null, appsOnly: boolean) => {
+  if (!record) return undefined;
+  if (!appsOnly && record.state !== GenexGameReview.TakenDown) return undefined;
+  return REVIEW_CHIP[record.state];
+};
+
+/**
+ * A game with only apps whose app players get, while its publish record has no listing to say so
+ * yet: Live, since the newest app went live, never "Not published".
+ */
+function appsLiveChip(view: PublishView, record: GenexReviewRecord | null, now: number): PublishView["chip"] {
+  if (record?.state !== GenexGameReview.Live || view.chip?.tone !== ChipTone.Quiet) return view.chip;
+  const live = record.apps
+    .filter((app) => app.state === GenexAppReview.Live)
+    .map((app) => app.decidedAt ?? app.sentAt)
+    .filter((at): at is string => typeof at === "string" && Number.isFinite(Date.parse(at)))
+    .sort()
+    .at(-1);
+  return { tone: ChipTone.Live, text: live ? WORDS.chipLive(relativeTime(live, now)) : WORDS.chipLiveUndated };
+}
+
+/**
+ * The dialog's view of a game with apps, with Genex's review of them: an apps-only publish's steps are
+ * Prepare · Upload · Check · Go live (an admin's, whose apps go live at once, have no Check), the Check
+ * stays current while an app is checked or with a person, its clock counting from when it was sent,
+ * and the banner's chip says In review, Not approved or Taken down. A web game's view is never changed.
+ */
+export function withAppsReview(
+  view: PublishView,
+  input: { apps: boolean; appsOnly: boolean; admin: boolean; record: GenexReviewRecord | null; job?: GenexPublishJob },
+  now = Date.now(),
+): PublishView {
+  if (!input.apps) return view;
+  const chip = reviewChip(input.record, input.appsOnly);
+  const said = chip && !view.running ? { ...view, chip } : view;
+  if (!input.appsOnly) return said;
+  const reviewed = view.running ? said : { ...said, chip: appsLiveChip(said, input.record, now) };
+  const since = checkingSince(input.record);
+  const checking = since !== null;
+  const steps = input.admin ? ADMIN_STEPS : APPS_STEPS;
+  if (!view.running && !checking) return reviewed;
+  const at = steps.indexOf(appsStepAt(view, input.job?.phase, checking));
+  const person = input.record?.state === GenexGameReview.WithPerson;
+  const slow = !person && now - Date.parse(since ?? "") >= SLOW_CHECK_MS;
+  const check = since !== null && !view.running ? { since, slow, person } : null;
+  return {
+    ...reviewed,
+    steps: steps.map((step, index) => ({ step, label: WORDS.step[step], state: stepStateAt(index, at) })),
+    check,
+  };
+}
+
+/** The apps Genex holds in `record` (checked or with a person), by their key. */
+export function heldApps(record: GenexReviewRecord | null): Map<string, GenexReviewApp> {
+  const held = new Map<string, GenexReviewApp>();
+  if (!record || record.takedown) return held;
+  for (const app of record.apps)
+    if (app.state === GenexAppReview.Checking || app.state === GenexAppReview.WithPerson) held.set(appKey(app), app);
+  return held;
+}
+
+/** An app that went live while the dialog watched it, and whether players had an earlier build of it. */
+export interface WentLive {
+  app: GenexReviewApp;
+  update: boolean;
+}
+
+/**
+ * The app Genex held when the dialog last read it (`held`) that `record` says is live now; null for
+ * none. An app already live when the dialog opened is never one: only a check the dialog watched end
+ * is celebrated.
+ */
+export function wentLive(held: ReadonlyMap<string, GenexReviewApp>, record: GenexReviewRecord | null): WentLive | null {
+  if (!record || record.takedown) return null;
+  for (const app of record.apps) {
+    const before = held.get(appKey(app));
+    if (before && app.state === GenexAppReview.Live) return { app, update: before.players !== undefined };
+  }
+  return null;
+}
+
+/**
+ * The tested draft's address, while it holds something players do not have: any tested draft
+ * before the game is public; once it is, only a draft tested after the last publish that was not
+ * that publish's own build. A publish tests its draft before promoting it and stamps
+ * `lastPublishAt` when it finishes, so a fresh publish hides the link; the revision check covers a
+ * publish settled later by Genex's record. Display only: nothing here changes what Publish does.
+ */
+/** A failed attempt that uploaded after `verifiedAt`: the draft address now serves its untested build. */
+function failedAfter(job: GenexPublishJob | undefined, verifiedAt: string): boolean {
+  if (job?.state !== GenexPublishJobState.Failed || !job.uploadedAt) return false;
+  return Date.parse(job.uploadedAt) > Date.parse(verifiedAt);
+}
+
+export function testLinkOf(state: GenexPublishState, listed: boolean): string | null {
+  const ready = state.readyDraft;
+  // While an attempt runs the dialog shows its progress, never a link that is about to change.
+  if (!ready?.url || isLive(state.job)) return null;
+  // The address is the draft's, not the tested revision's: a later upload that then failed its
+  // test serves that untested build there, so it is no link to hand a friend.
+  if (failedAfter(state.job, ready.verifiedAt)) return null;
+  if (!listed) return ready.url;
+  const tested = Date.parse(ready.verifiedAt);
+  const published = Date.parse(state.lastPublishAt ?? "");
+  if (!Number.isFinite(tested) || !Number.isFinite(published) || tested <= published) return null;
+  const job = state.job;
+  const promoted =
+    job?.kind === GenexPublishKind.Gallery &&
+    job.state === GenexPublishJobState.Done &&
+    job.expectedStagingRevision === ready.revision;
+  return promoted ? null : ready.url;
+}
+
+/** An attempt this dialog watched just went live: the one moment it says "Your game is live!". */
+export const justPublished = (before: PublishView | null, after: PublishView): boolean =>
+  Boolean(before?.running) &&
+  !after.running &&
+  after.outcome === PublishOutcome.Idle &&
+  after.stage === PublishStage.Public;
+
+/** Seconds as the busy button's clock: 0:24, 2:14. */
+export function clock(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+/** The report Send report posts for a failed attempt: what failed and its raw detail, with the app's logs. */
+export function publishReport(project: string, title: string, view: PublishView): FeedbackDraft {
+  const text = WORDS.reportText(title, project, view.failure?.details ?? "");
+  return { text: text.slice(0, FEEDBACK_TEXT_MAX_CHARS), screen: FeedbackScreen.Chat, appLogs: true, chatId: null };
+}
+
+/** The game as Studio names it: its title, and whether that title still waits for its first idea. */
+export type StudioName = { title?: string; provisional?: boolean };
+
+/**
+ * The name the dialog offers: one the game was given in Studio that Genex hasn't taken yet, else
+ * the one Genex lists the game under (a rename in Studio, on its page or in Play gives it there),
+ * else the game's name in Studio, unless that name still waits for the game's first idea; else the
+ * one Studio listed it under, Studio's title, its folder. A listed name that is only the game's
+ * link is no name anyone chose (an older link change named the game after its link), so Studio's
+ * name wins over it.
+ */
+export function offeredTitle(state: GenexPublishState | null, game: StudioName | undefined, project: string): string {
+  const named = game?.provisional ? null : cleanGenexTitle(game?.title);
+  const listed = state?.hostedTitle === state?.slug ? undefined : state?.hostedTitle;
+  return (
+    state?.renamed ?? listed ?? named ?? state?.title ?? cleanGenexTitle(game?.title) ?? defaultGenexTitle(project)
+  );
+}
+
+/** What Publish asks for before it can publish: a Genex account, or nothing. */
+export const PublishGate = { SignIn: "sign-in", Ready: "ready" } as const;
+export type PublishGate = (typeof PublishGate)[keyof typeof PublishGate];
+
+/**
+ * What stands between the person and Publish: only a Genex account. Publish is the account's, so
+ * the Genex plugin being off asks nothing; a Genex that is missing or removed is brought back by
+ * signing in. A record not read yet asks for nothing.
+ */
+export function publishGate(
+  genex: Pick<PluginInfo, "enabled" | "removed"> | undefined,
+  connected: boolean | undefined,
+): PublishGate {
+  if (!genex || genex.removed) return PublishGate.SignIn;
+  return connected === false ? PublishGate.SignIn : PublishGate.Ready;
+}
+
+/** What Multiplayer asks for while the Genex plugin is not on: installed, then turned on. */
+export const GenexSetup = { Install: "install", TurnOn: "turn-on" } as const;
+export type GenexSetup = (typeof GenexSetup)[keyof typeof GenexSetup];
+
+/** Install a missing or removed Genex, else turn it on. */
+export const genexSetup = (genex: Pick<PluginInfo, "enabled" | "removed"> | undefined): GenexSetup =>
+  !genex || genex.removed ? GenexSetup.Install : GenexSetup.TurnOn;
+
+/** Whether a stage-strip button is Genex's Publish. */
+export const isGenexPublish = (entry: PluginToolbarEntry): boolean =>
+  entry.plugin.manifest.id === GENEX_PLUGIN_ID &&
+  entry.item.target.kind === "panel" &&
+  entry.item.target.id === GENEX_PUBLISH_PANEL;
+
+/**
+ * Whether Publish can put a game holding these facts (and, with none, `holds`) on Genex. Publish uploads the game folder as a
+ * web game, so only a game served as one at its root, or with its web game in a folder of it (an
+ * engine's web export), has Publish; an Unreal game's folder holds an
+ * Unreal project and no web build, and any other kind of project none either. The host refuses the
+ * same games (`main/core/genex-publish.ts`).
+ */
+const publishable = (facts: readonly FactRef[], holds: FolderHolds | undefined): boolean =>
+  publishesAsWebGame({ facts, holds });
+
+/** Whether a plugin is the Genex plugin, installed but switched off. */
+const isGenexOff = (plugin: PluginInfo): boolean =>
+  plugin.manifest.id === GENEX_PLUGIN_ID && !plugin.enabled && !plugin.removed && !plugin.unlisted;
+
+/**
+ * Each plugin's buttons in list order: an enabled plugin's all (those scoped to facts `game` isn't
+ * served by marked out of scope), and an off Genex's Publish alone, since Publish belongs to the
+ * account and not to the agent's tools.
+ */
+function toolbarEntries(plugins: readonly PluginInfo[], project: string | null, game?: GameKind): PluginToolbarEntry[] {
+  return plugins.flatMap((plugin) => {
+    if (!isGenexOff(plugin)) return toolbarItems([plugin], project, game);
+    if (!project) return [];
+    return (plugin.manifest.toolbar ?? [])
+      .map((item) => ({ key: `${plugin.manifest.id}:${item.id}`, plugin, item }))
+      .filter(isGenexPublish);
+  });
+}
+
+/**
+ * The plugin buttons on the open game's stage strip: every enabled plugin's and Genex's Publish, on
+ * or off, less that Publish for a game it can't put online (`publishable`).
+ */
+export function stripEntries(
+  plugins: readonly PluginInfo[],
+  project: string | null,
+  facts: readonly FactRef[],
+  holds?: FolderHolds,
+  apps = false,
+): PluginToolbarEntry[] {
+  const entries = toolbarEntries(plugins, project, { facts, holds });
+  return publishable(facts, holds) || apps ? entries : entries.filter((entry) => !isGenexPublish(entry));
+}
+
+/**
+ * Whether Studio puts Publish on the strip itself: a web game is open and no Genex is installed to
+ * add its own (signing in from it brings Genex back).
+ */
+export function studioPublishButton(
+  plugins: readonly PluginInfo[],
+  project: string | null,
+  facts: readonly FactRef[],
+  holds?: FolderHolds,
+  apps = false,
+): boolean {
+  const offered = publishable(facts, holds) || apps;
+  return Boolean(project) && offered && !toolbarEntries(plugins, project).some(isGenexPublish);
+}
+
+/** Whether Publish puts the game online as a web game (else, at most, as its apps). */
+export const publishesWeb = (facts: readonly FactRef[], holds: FolderHolds | undefined): boolean =>
+  publishable(facts, holds);
+
+/**
+ * Answers that leave nothing for a publish to do about a frame: Genex took it, already had it, or
+ * the owner's own pick stands over it. A failed send or no hosted project is retried by the next
+ * publish, and a refused frame is replaced by the shot it takes.
+ */
+const FRAME_ANSWERED = new Set<GenexCoverOutcome>([
+  GenexCoverOutcome.Applied,
+  GenexCoverOutcome.Unchanged,
+  GenexCoverOutcome.Outranked,
+  GenexCoverOutcome.KeptOwner,
+]);
+
+/** Whether Genex has answered for the kept frame itself, then or when these bytes were first sent. */
+function keptFrameAnswered(cover: GenexCoverRecord | undefined): boolean {
+  const shot = cover?.shot;
+  const last = cover?.last;
+  if (!shot || last?.sha256 !== shot.sha256) return false;
+  return FRAME_ANSWERED.has(last.settled ?? last.kind);
+}
+
+/**
+ * Whether the chat's Genex cover card offers Publish: Genex's own Publish is on the strip (Genex
+ * installed, on or off), no publish of this game runs, and Genex has not yet answered for the kept
+ * frame (a publish re-shoots and sends it, so once one has, the cover's next step is done). A
+ * record not read yet hides nothing.
+ */
+export function coverCardPublish(
+  plugins: readonly PluginInfo[],
+  project: string | null,
+  state: GenexPublishState | null,
+): boolean {
+  if (!project || !toolbarEntries(plugins, project).some(isGenexPublish)) return false;
+  return !isLive(state?.job) && !keptFrameAnswered(state?.cover);
+}

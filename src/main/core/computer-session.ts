@@ -1,0 +1,1124 @@
+/**
+ * The computer session: the studio's referee between a model and a target. It parses the action,
+ * loads the target, refuses what the target cannot do, keeps the action budget, holds or steps the
+ * clock between a paced role's moves, answers every action — looking, waiting and the studio verbs
+ * here, input through the target — and writes the trace, leaving a frame on the agent's screen
+ * each time.
+ *
+ * Generic over {@link ComputerTarget}: the browser window, a Play Protocol game and every target
+ * added later share this one implementation. What is particular to a target (how it loads, how
+ * its frames reach the agent screen) comes in through a {@link TargetSource}.
+ */
+import { appendFile, readdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import type { ScreenAct } from "../../shared/agent-screen.ts";
+import {
+  ComputerPacing,
+  canPause,
+  canPoint,
+  InputRoute,
+  StateLevel,
+  type TargetCapabilities,
+} from "../../shared/computer-target.ts";
+import { SECOND_MS } from "../../shared/duration.ts";
+import { errorMessage } from "../../shared/errors.ts";
+import {
+  type EnginePlayFinding,
+  type EnginePlayLooked,
+  EnginePlayStateField,
+  type EnginePlayPiloted,
+  type EnginePlayWalked,
+  type PilotDecisions,
+  PilotOutcome,
+  EnginePlayWay,
+  findingsOf,
+} from "../../shared/engine-play.ts";
+import { CaptureSurface, StillMimeType } from "../../shared/preview-contract.ts";
+import {
+  COMPUTER_TOOL_NAME,
+  ComputerObserve,
+  ComputerVerb,
+  type ComputerHostAction,
+  type ComputerRequest,
+  computerAct,
+  computerToInput,
+  describeComputerAction,
+  parseComputerArgs,
+  pressesSomething,
+  unsupportedAction,
+  unsupportedPlayer,
+  WebVerb,
+} from "../../substrate/computer-tool.ts";
+import { COMPUTER_ARG_PROBLEM } from "../../substrate/computer-tool-prompts.ts";
+import { sessionRecap } from "../../substrate/computer-recap.ts";
+import { StillKind, type StillWatch, stillWatch } from "../../substrate/computer-response.ts";
+import type {
+  ComputerTarget,
+  TargetClock,
+  TargetLoad,
+  TargetShot,
+  TargetWeb,
+  TargetWebPage,
+} from "../../substrate/computer-target.ts";
+import { plannedInputs, steppedPlan } from "../../substrate/computer-steps.ts";
+import { MAX_INPUT_ACTIONS, type PreviewInputAction } from "../../substrate/preview-input.ts";
+import { TRACE_FILE, type TraceRow, type TraceSummary, traceArgs, traceLine } from "../../substrate/computer-trace.ts";
+import type { LiveToolResult } from "../../substrate/engines/types.ts";
+import { ensureDir } from "../../substrate/fsx.ts";
+import { CAMERA_SETTLE_MS, DEFAULT_SHOT_QUALITY, requestedSurface, surfaceWord } from "./capture.ts";
+import { safePathSegment } from "./run-shots.ts";
+
+/** How long an input settles before the state is read back (and how far a stepped clock runs after it). */
+const INPUT_SETTLE_MS = 120;
+/** Characters of the game's state in an answer: after an action, by default, and when asked for. */
+const STATE_CHARS = { afterAction: 600, default: 1_200, asked: 4_000 } as const;
+/** How many of the latest console errors an answer lists. */
+const CONSOLE_ERRORS_SHOWN = 12;
+/** Characters of a web page's text in one answer; a longer page is read again with a query. */
+const WEB_PAGE_CHARS = 8_000;
+/** Characters of an action's name kept in a frame's file name. */
+const FRAME_NAME_CHARS = 40;
+/** One simulation tick of a named action held for a duration: a 60 Hz frame. */
+const TICK_MS = SECOND_MS / 60;
+/** The game time a stepped session gives a key stroke between its down and its up: a few frames. */
+const STEPPED_TAP_MS = 50;
+/** The most game time one step asks of a target at once; a longer wait is stepped in chunks. */
+const STEP_CHUNK_MS = 5 * SECOND_MS;
+/** How many frame folders the numbering remembers before it forgets the oldest. */
+const MAX_NUMBERED_FOLDERS = 500;
+/** The seed a stepped session plants when it was given none, so two runs start from the same dice. */
+const DEFAULT_SEED = 1;
+/** The trace rows a session keeps in memory for its recap; older ones are counted, not kept. */
+const RECAP_ROWS = 2_000;
+/** A pilot's game seconds when the call names none; the most of its last moments an answer reads, and how long its facts and evidence may run. */
+const PILOT_DEFAULT_SECONDS = 60;
+const PILOT_TIMELINE_LINES = 12;
+/** The detectors' findings a pilot's result lists. */
+const PILOT_FINDINGS_LISTED = 12;
+const PILOT_JSON_CHARS = 600;
+
+export { ComputerPacing };
+
+/** What a session needs from the kind of target it drives: how it loads, and where its frames go. */
+export interface TargetSource<T extends ComputerTarget = ComputerTarget> {
+  readonly caps: TargetCapabilities;
+  /**
+   * The target, loaded with the build at `root` — reloaded when forced. `fresh` says this call
+   * loaded it, so the session can seed and stand the clock still before the first move.
+   */
+  load(root: string, force: boolean): Promise<TargetLoad<T> & { fresh: boolean }>;
+  /** A picture of the target for the agent's screen; null asks the source to take its own. */
+  frame(target: T, jpeg: Buffer | null, caption: string, act: ScreenAct): Promise<void>;
+}
+
+/** How a session behaves: its pacing, where frames go, what it brings back, and its limits. */
+export interface ComputerSessionOptions {
+  pacing: ComputerPacing;
+  /** The folder every frame of this session, and its trace, is saved into. */
+  frameDir: string;
+  /** The seed a stepped session plants on every fresh load. */
+  seed?: number;
+  /** Whether an input action brings back its picture when the model does not say. */
+  observeByDefault?: boolean;
+  /** The most moves (input actions, waits and batch steps) the session may make. */
+  maxActions?: number;
+  /** The clock trace times are read from; injected in tests. */
+  now?: () => number;
+  /** The tool's name the session answers to: `computer` unless it drives the desktop. */
+  toolName?: string;
+}
+
+/** One session on one target: its tool call, its shared load, the build it shows and its trace. */
+export interface ComputerSession<T extends ComputerTarget = ComputerTarget> {
+  run(name: string, args: Record<string, unknown>): Promise<LiveToolResult>;
+  ensureLoaded(force?: boolean): Promise<TargetLoad<T>>;
+  trace(): TraceSummary;
+}
+
+/** What an action leaves for its trace row, filled in by its handler. */
+interface ActionRecord {
+  route: InputRoute | null;
+  frame: string | null;
+  simMs: number | null;
+  /** Input actions the target took, of those planned; null for an action that sent none. */
+  applied: { taken: number; planned: number } | null;
+  /** Why the action failed, when it did. */
+  failed?: string;
+  /** How a move that pressed something left the game, when it left it as it was. */
+  still?: StillKind;
+  /** What the game's own bug detectors told with this action's state read. */
+  findings?: EnginePlayFinding[];
+}
+
+/** Everything an action's handler reads: the request, the target, and the session's helpers. */
+interface ActionContext {
+  request: ComputerRequest;
+  target: ComputerTarget;
+  size: { width: number; height: number };
+  caption: string;
+  /** The same action as a code, for the agent's screen. */
+  act: ScreenAct;
+  /** The note of the load this action caused, if it caused one. */
+  note: string | null;
+  /** The setup note to append to the answer (`\nnote: …`), or nothing. */
+  noteLine: string;
+  surface: CaptureSurface;
+  /** What the studio says about the surface and observe words asked for, on lines above the answer. */
+  surfaceLine: string;
+  helpers: SessionHelpers;
+  record: ActionRecord;
+}
+
+type HostActionHandler = (ctx: ActionContext) => Promise<LiveToolResult>;
+
+/** A session's state and the helpers its actions share. */
+interface SessionHelpers {
+  readonly root: () => string;
+  readonly loadedAt: () => number;
+  /** The note of the last load, until a look has shown it. */
+  readonly setupNote: () => string | null;
+  readonly clearSetupNote: () => void;
+  readonly cursor: (target: ComputerTarget, size: { width: number; height: number }) => { x: number; y: number };
+  readonly stateText: (ctx: ActionContext, max?: number) => Promise<string>;
+  /** The state after a move, as the answer shows it, with a note when moves in a row changed nothing in the game. */
+  readonly afterMove: (ctx: ActionContext) => Promise<string>;
+  /** The session's trace rows kept so far, and how many older ones were dropped. */
+  readonly history: () => { rows: readonly TraceRow[]; dropped: number };
+  /** Save a frame under the session's folder; a PNG keeps its own extension. */
+  readonly saveFrame: (jpeg: Buffer, name: string, mime?: StillMimeType) => Promise<string>;
+  readonly frame: (target: ComputerTarget, jpeg: Buffer | null, caption: string, act: ScreenAct) => Promise<void>;
+  /** Let `ms` of the target's time pass, as the session's pacing says: a wait. */
+  readonly waiting: (target: ComputerTarget, ms: number) => Promise<number | null>;
+  /** Carry out an input plan inside the session's pacing; what it took and how much time ran. */
+  readonly inputting: (target: ComputerTarget, actions: PreviewInputAction[]) => Promise<InputOutcome>;
+  /** Run what the target does by itself (a walk, a turn of the view) with its clock running. */
+  readonly driven: <T>(target: ComputerTarget, run: () => Promise<T>) => Promise<T>;
+  readonly observeByDefault: boolean;
+}
+
+/** Where the pointer is, for an answer; null on a target with no pointer at a point (a game turned by mouse-look). */
+function cursorAt(ctx: ActionContext): string | null {
+  if (!canPoint(ctx.target.caps)) return null;
+  const c = ctx.helpers.cursor(ctx.target, ctx.size);
+  return `cursor at ${c.x},${c.y}`;
+}
+
+async function look(ctx: ActionContext): Promise<LiveToolResult> {
+  const { request, target, helpers } = ctx;
+  const warning = request.action === "camera" ? await switchCamera(target, request.text) : "";
+  const shot = await target.screenshot({ quality: DEFAULT_SHOT_QUALITY, surface: ctx.surface });
+  const { jpeg, stats } = shot;
+  const mimeType = shot.mime ?? StillMimeType.Jpeg;
+  const name = request.action === "camera" ? `cam-${request.text}` : "screen";
+  const file = await helpers.saveFrame(jpeg, name, mimeType);
+  ctx.record.frame = file;
+  await helpers.frame(target, jpeg, ctx.caption, ctx.act);
+  const cursor = cursorAt(ctx);
+  helpers.clearSetupNote();
+  const took = surfaceWord(shot.surface);
+  const tookText = took ? ` (${took})` : "";
+  const measured = stats ? `, litFraction ${stats.litFraction.toFixed(2)}, meanLuma ${Math.round(stats.meanLuma)}` : "";
+  return {
+    text: `${ctx.surfaceLine}${file} — ${ctx.size.width}×${ctx.size.height}${tookText}${cursor ? `, ${cursor}` : ""}${measured}${warning}${ctx.noteLine}`,
+    images: [{ mimeType, data: jpeg.toString("base64"), label: ctx.caption }],
+  };
+}
+
+/** Point the game's debug camera; a camera the game does not know is a warning, never a refusal. */
+async function switchCamera(target: ComputerTarget, camera: string | undefined): Promise<string> {
+  let warning = "";
+  const placed = target.camera ? await target.camera(String(camera ?? "")).catch(() => null) : null;
+  if (placed && !placed.ok) {
+    const why = placed.reason ?? `available: ${(placed.available ?? []).join(", ") || "none"}`;
+    warning = ` — WARNING: camera "${camera}" is not registered (${why}); this is the current view instead`;
+  }
+  await sleep(CAMERA_SETTLE_MS);
+  return warning;
+}
+
+async function zoom(ctx: ActionContext): Promise<LiveToolResult> {
+  const { request, target, size, surface } = ctx;
+  if (!target.zoom || !request.region) return "zoom is not available on this preview — take a screenshot instead";
+  const z = await target.zoom(request.region, { surface });
+  const file = await ctx.helpers.saveFrame(z.jpeg, "zoom");
+  ctx.record.frame = file;
+  const took = surfaceWord(surface === CaptureSurface.Auto ? null : surface);
+  const tookText = took ? ` (${took})` : "";
+  return {
+    text: `${ctx.surfaceLine}${file} — region ${z.region.map(Math.round).join(",")} of the ${size.width}×${size.height} frame${tookText}, shown at ${z.width}×${z.height}; coordinates stay those of the whole frame`,
+    images: [{ mimeType: "image/jpeg", data: z.jpeg.toString("base64"), label: ctx.caption }],
+  };
+}
+
+/** A picture the target answered, as opposed to the error it threw. */
+function isShot(value: unknown): value is TargetShot {
+  return typeof value === "object" && value !== null && Buffer.isBuffer((value as { jpeg?: unknown }).jpeg);
+}
+
+/** What a move brings back: the picture asked for (or the session's default), or only its text. */
+async function observed(ctx: ActionContext, text: string, hint: boolean): Promise<LiveToolResult> {
+  const { request, target, helpers } = ctx;
+  const fallback = helpers.observeByDefault ? ComputerObserve.Screenshot : ComputerObserve.None;
+  const mode = request.observe ?? fallback;
+  if (mode === ComputerObserve.None) {
+    await helpers.frame(target, null, ctx.caption, ctx.act);
+    const asked = request.observe !== undefined;
+    return `${ctx.surfaceLine}${text}${hint && !asked ? "\nScreenshot to see the result." : ""}`;
+  }
+  const surface = mode === ComputerObserve.Canvas ? CaptureSurface.Canvas : CaptureSurface.Auto;
+  // The move already happened: a picture that cannot be taken is said, never a failed move.
+  const shot = await target.screenshot({ quality: DEFAULT_SHOT_QUALITY, surface }).catch((err: unknown) => err);
+  if (!isShot(shot)) {
+    await helpers.frame(target, null, ctx.caption, ctx.act);
+    return `${ctx.surfaceLine}${text}\n${COMPUTER_ARG_PROBLEM.observeFailed(errorMessage(shot))}`;
+  }
+  const mimeType = shot.mime ?? StillMimeType.Jpeg;
+  const file = await helpers.saveFrame(shot.jpeg, `after-${request.action}`, mimeType);
+  ctx.record.frame = file;
+  await helpers.frame(target, shot.jpeg, ctx.caption, ctx.act);
+  return {
+    text: `${ctx.surfaceLine}${text}\n${file}`,
+    images: [{ mimeType, data: shot.jpeg.toString("base64"), label: ctx.caption }],
+  };
+}
+
+async function wait(ctx: ActionContext): Promise<LiveToolResult> {
+  const seconds = ctx.request.duration ?? 1;
+  ctx.record.simMs = await ctx.helpers.waiting(ctx.target, Math.round(seconds * SECOND_MS));
+  return observed(ctx, `waited ${seconds}s — ${await ctx.helpers.afterMove(ctx)}${ctx.noteLine}`, false);
+}
+
+async function consoleErrors(ctx: ActionContext): Promise<LiveToolResult> {
+  const entries = ctx.target.console?.(ctx.helpers.loadedAt()) ?? [];
+  const errors = entries.filter((entry) => entry.level === "error");
+  if (!errors.length) return "console errors since load: none";
+  const listed = errors
+    .slice(-CONSOLE_ERRORS_SHOWN)
+    .map((entry) => `- ${entry.message}`)
+    .join("\n");
+  return `console errors since load (${errors.length}):\n${listed}`;
+}
+
+/** One input step: carried out by the target inside the session's pacing; what it took and the time it ran. */
+async function inputStep(ctx: ActionContext, step: ComputerRequest): Promise<InputOutcome> {
+  const { target, helpers } = ctx;
+  if (step.action === ComputerVerb.Wait) {
+    const simMs = await helpers.waiting(target, Math.round((step.duration ?? 1) * SECOND_MS));
+    return { simMs, taken: 0, planned: 0, route: null };
+  }
+  const actions = computerToInput(step, helpers.cursor(target, ctx.size));
+  if (!actions.length) return { simMs: null, taken: 0, planned: 0, route: null };
+  const outcome = await helpers.inputting(target, actions);
+  if (outcome.route) ctx.record.route = outcome.route;
+  return outcome;
+}
+
+/** What a move's input amounted to, added to the action's record. */
+function tally(record: ActionRecord, outcome: InputOutcome): void {
+  if (!outcome.planned) return;
+  const before = record.applied ?? { taken: 0, planned: 0 };
+  record.applied = { taken: before.taken + outcome.taken, planned: before.planned + outcome.planned };
+}
+
+/** The input events a batch would send, counted before any is sent. */
+function batchEvents(ctx: ActionContext, steps: ComputerRequest[]): number {
+  const at = ctx.helpers.cursor(ctx.target, ctx.size);
+  return steps.reduce((sum, step) => sum + computerToInput(step, at).length, 0);
+}
+
+/** A batch: its steps in order, stopping at the first that fails, with one look at the end. */
+async function batch(ctx: ActionContext): Promise<LiveToolResult> {
+  const steps = ctx.request.steps ?? [];
+  if (batchEvents(ctx, steps) > MAX_INPUT_ACTIONS) return COMPUTER_ARG_PROBLEM.batchTooManyEvents(MAX_INPUT_ACTIONS);
+  let simulated = 0;
+  for (const [index, step] of steps.entries()) {
+    const outcome = await inputStep(ctx, step).catch((err: unknown) => errorMessage(err));
+    const why = typeof outcome === "string" ? outcome : refusedWhy(outcome);
+    if (why) {
+      const failed = COMPUTER_ARG_PROBLEM.batchStepFailed(index + 1, describeComputerAction(step), why, index);
+      return observed(ctx, `${failed}. ${await ctx.helpers.afterMove(ctx)}`, true);
+    }
+    if (typeof outcome !== "string") {
+      tally(ctx.record, outcome);
+      simulated += outcome.simMs ?? 0;
+    }
+  }
+  ctx.record.simMs = simulated || null;
+  const cursor = cursorAt(ctx);
+  const head = `OK — ${steps.length} of ${steps.length} steps: ${ctx.caption}${cursor ? `; ${cursor}` : ""}.`;
+  return observed(ctx, `${head} ${await ctx.helpers.afterMove(ctx)}${ctx.noteLine}`, true);
+}
+
+/** The web verbs that change the page (and count as moves); reading it is free. */
+const WEB_MOVES: ReadonlySet<string> = new Set([WebVerb.Open, WebVerb.Click, WebVerb.Type]);
+
+/** One web verb on the target's web pages: the page as it is afterwards. */
+function webPage(site: TargetWeb, request: ComputerRequest, picture: boolean): Promise<TargetWebPage> {
+  switch (request.action) {
+    case WebVerb.Open:
+      return site.open(String(request.text ?? "").trim(), { picture });
+    case WebVerb.Click:
+      return site.click(String(request.ref), { picture });
+    case WebVerb.Type:
+      return site.type(String(request.ref), String(request.text ?? ""), { submit: request.submit === true, picture });
+    default:
+      return site.read({ ...(request.text?.trim() ? { query: request.text.trim() } : {}), picture });
+  }
+}
+
+/** The page as the model reads it: where it is, its text up to a bound, and the frame it was seen in. */
+function pageText(page: TargetWebPage, file: string | null): string {
+  const cut = page.text.length > WEB_PAGE_CHARS;
+  const text = cut ? `${page.text.slice(0, WEB_PAGE_CHARS)}\n${COMPUTER_ARG_PROBLEM.webPageCut}` : page.text;
+  return `${page.title || "(untitled)"} — ${page.url}\n${text}${file ? `\n${file}` : ""}`;
+}
+
+/**
+ * A web verb: the page opened, read, clicked or typed into by its structure, answered as text with
+ * every element's ref. After a move the tab's picture is taken for the agent's screen and the trace,
+ * unless told otherwise; the model is shown it only when the call asks (`observe=screenshot`): the
+ * text already says what is on the page, and a picture each move overflows a small model's context.
+ */
+async function web(ctx: ActionContext): Promise<LiveToolResult> {
+  const { request, target, helpers } = ctx;
+  if (!target.web) return COMPUTER_ARG_PROBLEM.unsupported(request.action, "");
+  const moved = WEB_MOVES.has(request.action);
+  const fallback = moved && helpers.observeByDefault ? ComputerObserve.Screenshot : ComputerObserve.None;
+  const picture = (request.observe ?? fallback) !== ComputerObserve.None;
+  const page = await webPage(target.web, request, picture).catch((err: unknown) => errorMessage(err));
+  if (typeof page === "string") {
+    ctx.record.failed = page;
+    return COMPUTER_ARG_PROBLEM.webCouldNot(request.action, page);
+  }
+  if (moved) {
+    ctx.record.route = InputRoute.Page;
+    tally(ctx.record, { simMs: null, taken: 1, planned: 1, route: InputRoute.Page });
+  }
+  const file = page.shot ? await helpers.saveFrame(page.shot, request.action, StillMimeType.Png) : null;
+  ctx.record.frame = file;
+  if (page.shot) await helpers.frame(target, page.shot, ctx.caption, ctx.act);
+  const text = `${ctx.surfaceLine}${pageText(page, file)}${ctx.noteLine}`;
+  if (!page.shot || request.observe !== ComputerObserve.Screenshot) return text;
+  return { text, images: [{ mimeType: StillMimeType.Png, data: page.shot.toString("base64"), label: ctx.caption }] };
+}
+
+/** The game's own named action: pressed once, or held for its duration of game time, then time let pass. */
+async function act(ctx: ActionContext): Promise<LiveToolResult> {
+  const { request, target, helpers } = ctx;
+  if (!target.act) return COMPUTER_ARG_PROBLEM.unsupported(request.action, "");
+  const held = request.duration ? Math.round(request.duration * SECOND_MS) : 0;
+  const ticks = held ? Math.max(1, Math.round(held / TICK_MS)) : undefined;
+  const done = await target.act([
+    { action: String(request.text), state: held ? "hold" : "press", ...(ticks ? { ticks } : {}) },
+  ]);
+  ctx.record.route = done.route;
+  tally(ctx.record, { simMs: null, taken: done.applied, planned: 1, route: done.route });
+  ctx.record.simMs = await helpers.waiting(target, held || INPUT_SETTLE_MS);
+  const head = done.applied ? `OK — ${ctx.caption}` : COMPUTER_ARG_PROBLEM.partlyTaken(ctx.caption, 0, 1);
+  return observed(ctx, `${head}. ${await helpers.afterMove(ctx)}${ctx.noteLine}`, true);
+}
+
+/** A number the engine answered, as the answer prints it; `?` when it said none. */
+function amount(value: number | null): string {
+  return value === null ? "?" : String(value);
+}
+
+/** How a walk ended, in the answer's words. */
+function walkedText(walked: EnginePlayWalked): string {
+  const way = walked.way === EnginePlayWay.NavMesh ? COMPUTER_ARG_PROBLEM.wayNavMesh : COMPUTER_ARG_PROBLEM.wayDirect;
+  const head = COMPUTER_ARG_PROBLEM.walked(
+    walked.state,
+    amount(walked.distanceM),
+    walked.target,
+    amount(walked.gameSeconds),
+    way,
+  );
+  const partial = walked.partial ? COMPUTER_ARG_PROBLEM.partialWay : "";
+  const reason = walked.reason ? `: ${walked.reason}` : "";
+  const tried = walked.tried.length ? COMPUTER_ARG_PROBLEM.tried(walked.tried) : "";
+  const facing = walked.facingDeg === null ? "" : COMPUTER_ARG_PROBLEM.facing(amount(walked.facingDeg));
+  return `${head}${partial}${facing}${reason}${tried}`;
+}
+
+/** How a turn of the view ended, in the answer's words. */
+function lookedText(looked: EnginePlayLooked): string {
+  const head = COMPUTER_ARG_PROBLEM.looked(
+    looked.state,
+    amount(looked.offDegrees),
+    looked.target,
+    amount(looked.gameSeconds),
+  );
+  return `${head}${looked.reason ? `: ${looked.reason}` : ""}`;
+}
+
+/** The player walked to a target by the target itself, the game running while it walks: how it ended. */
+async function walkTo(ctx: ActionContext): Promise<LiveToolResult> {
+  const { request, target, helpers } = ctx;
+  const walk = target.walk;
+  if (!walk) return COMPUTER_ARG_PROBLEM.unsupported(request.action, "");
+  const spec = {
+    target: String(request.text ?? "").trim(),
+    ...(request.duration ? { seconds: request.duration } : {}),
+  };
+  const { walked, route } = await helpers.driven(target, () => walk(spec));
+  ctx.record.route = route;
+  tally(ctx.record, { simMs: null, taken: 1, planned: 1, route });
+  return observed(
+    ctx,
+    `OK — ${ctx.caption}: ${walkedText(walked)}. ${await helpers.afterMove(ctx)}${ctx.noteLine}`,
+    true,
+  );
+}
+
+/** The player's view turned onto a target by the target itself: how the turn ended. */
+async function lookAt(ctx: ActionContext): Promise<LiveToolResult> {
+  const { request, target, helpers } = ctx;
+  const look = target.look;
+  if (!look) return COMPUTER_ARG_PROBLEM.unsupported(request.action, "");
+  const { looked, route } = await helpers.driven(target, () => look({ target: String(request.text ?? "").trim() }));
+  ctx.record.route = route;
+  tally(ctx.record, { simMs: null, taken: 1, planned: 1, route });
+  return observed(
+    ctx,
+    `OK — ${ctx.caption}: ${lookedText(looked)}. ${await helpers.afterMove(ctx)}${ctx.noteLine}`,
+    true,
+  );
+}
+
+/** A pilot's facts or evidence, as the answer prints them: short JSON. */
+function shortJson(value: Record<string, unknown>): string {
+  const text = JSON.stringify(value);
+  return text.length > PILOT_JSON_CHARS ? `${text.slice(0, PILOT_JSON_CHARS)}…` : text;
+}
+
+/** Who decided a pilot's moves, in the answer's words. */
+function decidersText(decisions: PilotDecisions): string {
+  if (!decisions.model) return COMPUTER_ARG_PROBLEM.pilotByOrder(decisions.byOrder);
+  if (decisions.asked === 0) return COMPUTER_ARG_PROBLEM.pilotNothingToAsk(decisions.byOrder);
+  const said = COMPUTER_ARG_PROBLEM.pilotByJev(
+    decisions.model,
+    decisions.answered,
+    decisions.asked,
+    amount(decisions.medianMs),
+    decisions.inputTokens,
+    decisions.byOrder,
+  );
+  return decisions.failures.length ? `${said}. ${COMPUTER_ARG_PROBLEM.pilotFailures(decisions.failures)}` : said;
+}
+
+/** How a pilot's run ended, in the answer's words: outcome, plan, moves, who decided, errors and its last moments. */
+function pilotedText(piloted: EnginePlayPiloted): string {
+  const head = COMPUTER_ARG_PROBLEM.piloted(piloted.outcome, amount(piloted.gameSeconds));
+  const stages = piloted.stages.map((stage) =>
+    COMPUTER_ARG_PROBLEM.pilotStage(stage.name, stage.atSeconds === null ? null : String(stage.atSeconds)),
+  );
+  const moves = piloted.moves.map((move) =>
+    COMPUTER_ARG_PROBLEM.pilotMove(move.name, move.started, move.worked, move.failed, amount(move.medianSeconds)),
+  );
+  const evidence = Object.keys(piloted.evidence).length ? shortJson(piloted.evidence) : "";
+  const lines = [
+    piloted.note ? `${head}: ${piloted.note}` : head,
+    evidence ? COMPUTER_ARG_PROBLEM.pilotEvidence(evidence) : "",
+    stages.length ? COMPUTER_ARG_PROBLEM.pilotStages(stages) : "",
+    moves.length ? COMPUTER_ARG_PROBLEM.pilotMoves(moves) : "",
+    decidersText(piloted.decisions),
+    piloted.errors.length ? COMPUTER_ARG_PROBLEM.pilotErrors(piloted.errors) : "",
+    Object.keys(piloted.facts).length ? COMPUTER_ARG_PROBLEM.pilotFacts(shortJson(piloted.facts)) : "",
+    piloted.timeline.length ? COMPUTER_ARG_PROBLEM.pilotTimeline(piloted.timeline.slice(-PILOT_TIMELINE_LINES)) : "",
+    piloted.findings.length
+      ? COMPUTER_ARG_PROBLEM.pilotFindings(
+          piloted.findings
+            .slice(0, PILOT_FINDINGS_LISTED)
+            .map((f) => `${f.code} at ${amount(f.gameSeconds)} s: ${f.detail}`),
+        )
+      : "",
+    piloted.record ? COMPUTER_ARG_PROBLEM.pilotRecord(piloted.record) : "",
+  ];
+  return lines.filter(Boolean).join("\n");
+}
+
+/** A pilot file played by the target itself, the game running while it plays: how its run ended. */
+async function pilot(ctx: ActionContext): Promise<LiveToolResult> {
+  const { request, target, helpers } = ctx;
+  const run = target.pilot;
+  if (!run) return COMPUTER_ARG_PROBLEM.unsupported(request.action, "");
+  const spec = { file: String(request.text ?? "").trim(), seconds: request.duration ?? PILOT_DEFAULT_SECONDS };
+  const { piloted, route } = await helpers.driven(target, () => run(spec));
+  ctx.record.route = route;
+  tally(ctx.record, { simMs: null, taken: 1, planned: 1, route });
+  if (piloted.outcome === PilotOutcome.Broken) ctx.record.failed = piloted.note;
+  return observed(
+    ctx,
+    `OK — ${ctx.caption}: ${pilotedText(piloted)}\n${await helpers.afterMove(ctx)}${ctx.noteLine}`,
+    true,
+  );
+}
+
+/** A running app's window brought in front of the others by name: the answer says where things stand after. */
+async function bringToFront(ctx: ActionContext): Promise<LiveToolResult> {
+  const { request, target, helpers } = ctx;
+  if (!target.front) return COMPUTER_ARG_PROBLEM.unsupported(request.action, "");
+  const why = await target.front(String(request.text ?? "").trim(), request.window);
+  if (why) {
+    ctx.record.failed = why;
+    return COMPUTER_ARG_PROBLEM.frontCouldNot(why);
+  }
+  return observed(ctx, `OK — ${ctx.caption}. ${await helpers.afterMove(ctx)}${ctx.noteLine}`, true);
+}
+
+/** A page opened in the person's own browser: the answer says where things stand after. */
+async function openPage(ctx: ActionContext): Promise<LiveToolResult> {
+  const { request, target, helpers } = ctx;
+  if (!target.openPage) return COMPUTER_ARG_PROBLEM.unsupported(request.action, "");
+  const why = await target.openPage(String(request.text ?? "").trim());
+  if (why) {
+    ctx.record.failed = why;
+    return COMPUTER_ARG_PROBLEM.pageCouldNot(why);
+  }
+  return observed(ctx, `OK — ${ctx.caption}. ${await helpers.afterMove(ctx)}${ctx.noteLine}`, true);
+}
+
+const HOST_ACTIONS: Record<ComputerHostAction, HostActionHandler> = {
+  screenshot: look,
+  camera: look,
+  zoom,
+  cursor_position: async (ctx) => {
+    const c = ctx.helpers.cursor(ctx.target, ctx.size);
+    return `X=${c.x}, Y=${c.y}`;
+  },
+  wait,
+  state: async (ctx) => `${await ctx.helpers.stateText(ctx, STATE_CHARS.asked)}${ctx.noteLine}`,
+  console: consoleErrors,
+  recap: async (ctx) => {
+    const errors = ctx.target.console?.(ctx.helpers.loadedAt()).filter((entry) => entry.level === "error");
+    return sessionRecap({ ...ctx.helpers.history(), consoleErrors: errors?.map((entry) => entry.message) ?? null });
+  },
+  reload: async (ctx) => {
+    const noted = ctx.note ? ` — ${ctx.note}` : "";
+    const state = await ctx.helpers.stateText(ctx, STATE_CHARS.afterAction);
+    return `reloaded ${path.basename(ctx.helpers.root())}${noted} — ${state}`;
+  },
+  batch,
+  act,
+  walk_to: walkTo,
+  look_at: lookAt,
+  pilot,
+  web_open: web,
+  web_read: web,
+  web_click: web,
+  web_type: web,
+  bring_to_front: bringToFront,
+  open_page: openPage,
+};
+
+function isHostAction(action: string): action is ComputerHostAction {
+  return Object.hasOwn(HOST_ACTIONS, action);
+}
+
+/** An input action: carried out by the target, then the state read back. */
+async function input(ctx: ActionContext): Promise<LiveToolResult> {
+  const { target, helpers, caption } = ctx;
+  if (!computerToInput(ctx.request, helpers.cursor(target, ctx.size)).length) {
+    return `${ctx.request.action}: nothing to do (${caption})`;
+  }
+  const outcome = await inputStep(ctx, ctx.request);
+  tally(ctx.record, outcome);
+  ctx.record.simMs = outcome.simMs;
+  const cursor = cursorAt(ctx);
+  const state = await helpers.afterMove(ctx);
+  const refused = target.refusals?.() ?? [];
+  const why = refused.length ? COMPUTER_ARG_PROBLEM.refusedBecause(refused.map((r) => `${r.op}: ${r.message}`)) : "";
+  const head =
+    outcome.taken < outcome.planned
+      ? `${COMPUTER_ARG_PROBLEM.partlyTaken(caption, outcome.taken, outcome.planned)}${why}`
+      : `OK — ${caption}`;
+  return observed(ctx, `${head}${cursor ? `; ${cursor}` : ""}. ${state}${ctx.noteLine}`, true);
+}
+
+/**
+ * A load that concurrent callers share: parallel state/console requests share the first
+ * navigation, rather than aborting each other. A forced load waits for the one in flight, then runs.
+ */
+function sharedLoad<L>(load: (force: boolean) => Promise<L>): (force?: boolean) => Promise<L> {
+  let loading: Promise<L> | null = null;
+  return async (force = false) => {
+    if (loading) {
+      if (!force) return loading;
+      await loading;
+    }
+    const pending = load(force);
+    loading = pending;
+    try {
+      return await pending;
+    } finally {
+      if (loading === pending) loading = null;
+    }
+  };
+}
+
+/** The view's centre: where a pointer the target does not track is drawn. */
+function centre(size: { width: number; height: number }): { x: number; y: number } {
+  return { x: Math.round(size.width / 2), y: Math.round(size.height / 2) };
+}
+
+/** How many moves an action makes against the budget: looking and reading are free. */
+function movesOf(request: ComputerRequest): number {
+  if (request.action === ComputerVerb.Batch) return request.steps?.length ?? 0;
+  const moving =
+    request.action === ComputerVerb.Wait ||
+    request.action === ComputerVerb.Act ||
+    request.action === ComputerVerb.WalkTo ||
+    request.action === ComputerVerb.LookAt ||
+    request.action === ComputerVerb.Pilot ||
+    request.action === ComputerVerb.BringToFront ||
+    request.action === ComputerVerb.OpenPage ||
+    WEB_MOVES.has(request.action);
+  return isHostAction(request.action) && !moving ? 0 : 1;
+}
+
+/** What one move's input amounted to: the time the clock ran, the actions the target took, and how. */
+interface InputOutcome {
+  simMs: number | null;
+  taken: number;
+  planned: number;
+  route: InputRoute | null;
+}
+
+/** Why a move counts as failed for a batch: the target took none of the input it was sent. */
+function refusedWhy(outcome: InputOutcome): string | null {
+  return outcome.planned > 0 && outcome.taken === 0 ? COMPUTER_ARG_PROBLEM.allRefused : null;
+}
+
+/** Wall time a paced move lets pass: the settle, or the wait itself. */
+async function pacedTime(clock: TargetClock | undefined, ms: number): Promise<void> {
+  await clock?.start();
+  try {
+    await sleep(ms);
+  } finally {
+    await clock?.pause();
+  }
+}
+
+/** Step `ms` of game time in chunks a target can take whole; null the moment it cannot. */
+async function stepChunks(clock: TargetClock, ms: number): Promise<number | null> {
+  let simulated = 0;
+  for (let left = ms; left > 0; left -= STEP_CHUNK_MS) {
+    const chunk = Math.min(STEP_CHUNK_MS, left);
+    const stepped = clock.step ? await clock.step(chunk).catch(() => null) : null;
+    if (stepped === null) return null;
+    simulated += stepped;
+  }
+  return simulated;
+}
+
+/**
+ * The session's clock keeper. It reads what the loaded target can do on every load — a Play
+ * Protocol game says so only in its `hello` — so a paced session holds only a clock that can be held,
+ * and a stepped one seeds the target and steps exact time, splitting every key stroke so the game
+ * sees it (`steppedPlan`). The first time the target cannot step, the session falls back to pacing
+ * on wall time and its trace stops claiming the run replays.
+ */
+function clockKeeper(options: ComputerSessionOptions) {
+  let holds = false;
+  let stepping = false;
+  let replayable = options.pacing === ComputerPacing.Stepped;
+  const fallBack = () => {
+    stepping = false;
+    replayable = false;
+  };
+  /** Game time for one part of a stepped plan: stepped exactly, or paced on wall time once it cannot be. */
+  const stepTime = async (target: ComputerTarget, ms: number): Promise<number> => {
+    const stepped = stepping && target.clock ? await stepChunks(target.clock, ms) : null;
+    if (stepped !== null) return stepped;
+    fallBack();
+    await pacedTime(holds ? target.clock : undefined, ms);
+    return 0;
+  };
+  const steppedInput = async (target: ComputerTarget, actions: PreviewInputAction[]): Promise<InputOutcome> => {
+    const parts = steppedPlan(actions, STEPPED_TAP_MS);
+    const outcome: InputOutcome = { simMs: 0, taken: 0, planned: plannedInputs(parts), route: null };
+    for (const part of [...parts, { stepMs: INPUT_SETTLE_MS }]) {
+      if ("stepMs" in part) {
+        outcome.simMs = (outcome.simMs ?? 0) + (await stepTime(target, part.stepMs));
+        continue;
+      }
+      const done = await target.input(part.input);
+      outcome.taken += done.applied;
+      outcome.route = done.route;
+    }
+    return outcome;
+  };
+  return {
+    deterministic: () => replayable,
+    onLoad: async (target: ComputerTarget) => {
+      holds = options.pacing !== ComputerPacing.Running && canPause(target.caps);
+      stepping = holds && options.pacing === ComputerPacing.Stepped && Boolean(target.clock?.step);
+      if (!stepping || !target.seed) replayable = false;
+      if (stepping) await target.seed?.(options.seed ?? DEFAULT_SEED);
+      if (holds) await target.clock?.pause();
+    },
+    waiting: async (target: ComputerTarget, ms: number): Promise<number | null> => {
+      const stepped = stepping && target.clock ? await stepChunks(target.clock, ms) : null;
+      if (stepped !== null) return stepped;
+      if (stepping) fallBack();
+      await pacedTime(holds ? target.clock : undefined, ms);
+      return null;
+    },
+    driven: async <T>(target: ComputerTarget, run: () => Promise<T>): Promise<T> => {
+      // What the target does by itself runs on its own time: a stepped session no longer replays.
+      if (stepping) fallBack();
+      const clock = holds ? target.clock : undefined;
+      await clock?.start();
+      try {
+        return await run();
+      } finally {
+        await clock?.pause();
+      }
+    },
+    inputting: async (target: ComputerTarget, actions: PreviewInputAction[]): Promise<InputOutcome> => {
+      if (stepping) return steppedInput(target, actions);
+      const clock = holds ? target.clock : undefined;
+      await clock?.start();
+      try {
+        const done = await target.input(actions);
+        await sleep(INPUT_SETTLE_MS);
+        return { simMs: null, taken: done.applied, planned: actions.length, route: done.route };
+      } finally {
+        await clock?.pause();
+      }
+    },
+  };
+}
+
+/** A folder's numbering: the last frame and session numbers used, read from the folder once. */
+interface FolderNumbering {
+  shots: number;
+  sessions: number;
+  /** Settles once the numbers are past what the folder already holds (an earlier process's frames and traces). */
+  ready: Promise<void>;
+}
+
+/** A frame file the session saved (`s<N>_…`), and a trace file (`trace.jsonl`, `trace-<N>.jsonl`). */
+const FRAME_FILE = /^s(\d+)_/;
+const TRACE_FILE_NAME = /^trace(?:-(\d+))?\.jsonl$/;
+
+/** Frames and traces of every session in one folder: numbered on, so no session overwrites another's. */
+const FOLDERS = new Map<string, FolderNumbering>();
+
+/** The highest frame and session numbers a folder already holds; none for a folder not made yet. */
+async function numbersOnDisk(dir: string): Promise<{ shots: number; sessions: number }> {
+  const names = await readdir(dir).catch(() => [] as string[]);
+  let shots = 0;
+  let sessions = 0;
+  for (const name of names) {
+    const shot = FRAME_FILE.exec(name);
+    if (shot) shots = Math.max(shots, Number(shot[1]));
+    const traced = TRACE_FILE_NAME.exec(name);
+    if (traced) sessions = Math.max(sessions, traced[1] ? Number(traced[1]) : 1);
+  }
+  return { shots, sessions };
+}
+
+/**
+ * A folder's numbering, made on first use and read from the folder itself, so a session after a
+ * restart (or after the oldest numbering was forgotten past a bound) numbers on past the frames and
+ * traces already there instead of appending to them.
+ */
+function folderNumbering(dir: string): FolderNumbering {
+  const known = FOLDERS.get(dir);
+  if (known) return known;
+  if (FOLDERS.size >= MAX_NUMBERED_FOLDERS) {
+    const oldest = FOLDERS.keys().next().value;
+    if (oldest !== undefined) FOLDERS.delete(oldest);
+  }
+  const made: FolderNumbering = { shots: 0, sessions: 0, ready: Promise.resolve() };
+  made.ready = numbersOnDisk(dir).then((found) => {
+    made.shots = Math.max(made.shots, found.shots);
+    made.sessions = Math.max(made.sessions, found.sessions);
+  });
+  FOLDERS.set(dir, made);
+  return made;
+}
+
+/** The session's trace: rows appended beside the frames, and what they add up to. */
+function traceKeeper(options: ComputerSessionOptions) {
+  const now = options.now ?? Date.now;
+  const numbering = folderNumbering(options.frameDir);
+  /** The session's own trace file, numbered on its first row past every trace the folder holds. */
+  let file: string | null = null;
+  let claimed: Promise<string> | null = null;
+  const claimFile = async (): Promise<string> => {
+    await numbering.ready;
+    const session = ++numbering.sessions;
+    file = path.join(options.frameDir, session === 1 ? TRACE_FILE : `trace-${session}.jsonl`);
+    return file;
+  };
+  let started: number | null = null;
+  let steps = 0;
+  const routes = new Set<InputRoute>();
+  const rows: TraceRow[] = [];
+  let dropped = 0;
+  return {
+    path: (): string | null => file,
+    history: () => ({ rows, dropped }),
+    write: async (
+      request: ComputerRequest,
+      caption: string,
+      record: ActionRecord,
+      cursor: TraceRow["cursor"],
+      refused: boolean,
+    ) => {
+      started ??= now();
+      steps += 1;
+      if (record.route) routes.add(record.route);
+      const row: TraceRow = {
+        i: steps,
+        atMs: now() - started,
+        action: request.action,
+        caption,
+        args: traceArgs(request),
+        route: record.route,
+        frame: record.frame,
+        cursor,
+        simMs: record.simMs,
+        ...(record.applied ? { applied: record.applied } : {}),
+        ...(refused ? { refused: true as const } : {}),
+        ...(record.failed ? { failed: record.failed } : {}),
+        ...(record.still ? { still: record.still } : {}),
+        ...(record.findings?.length ? { findings: record.findings } : {}),
+      };
+      rows.push(row);
+      if (rows.length > RECAP_ROWS) {
+        rows.shift();
+        dropped += 1;
+      }
+      claimed ??= claimFile();
+      const into = await claimed;
+      await ensureDir(options.frameDir);
+      await appendFile(into, traceLine(row));
+    },
+    summary: (deterministic: boolean, stillInputs: number): TraceSummary => ({
+      path: steps ? file : null,
+      steps,
+      deterministic,
+      routes: [...routes],
+      stillInputs,
+    }),
+  };
+}
+
+/** Whether a target's state is the game's own, the only state that says whether the game answered a move. */
+function isGameState(target: ComputerTarget): boolean {
+  return target.caps.state === StateLevel.Game;
+}
+
+/** The state as an answer shows it, cut to `max` characters, without the findings said on their own line. */
+function shownState(state: unknown, max: number): string {
+  const shown =
+    typeof state === "object" && state !== null && Object.hasOwn(state, EnginePlayStateField.Findings)
+      ? Object.fromEntries(Object.entries(state).filter(([key]) => key !== EnginePlayStateField.Findings))
+      : state;
+  return `state: ${JSON.stringify(shown ?? { __missing: true }).slice(0, max)}`;
+}
+
+/** What the game's own detectors told with a state read: kept on the action's record, and said on a line of its own. */
+function noticedLine(ctx: ActionContext, state: unknown): string {
+  const findings = findingsOf(state);
+  if (!findings.length) return "";
+  ctx.record.findings = [...(ctx.record.findings ?? []), ...findings];
+  const items = findings.map((f) => COMPUTER_ARG_PROBLEM.noticedItem(f.detail, f.code, f.count, f.gameSeconds));
+  return `\n${COMPUTER_ARG_PROBLEM.gameNoticed(items)}`;
+}
+
+/**
+ * A move's state handed to the session's watch: judged when the move pressed something the game
+ * took, seen otherwise. Answers the note once enough moves in a row changed nothing, else nothing.
+ */
+function judgeMove(watch: StillWatch, ctx: ActionContext, state: unknown): string {
+  if (!isGameState(ctx.target)) return "";
+  const taken = (ctx.record.applied?.taken ?? 0) > 0;
+  if (!taken || !pressesSomething(ctx.request)) {
+    watch.seen(state);
+    return "";
+  }
+  const { kind, note } = watch.judge(state);
+  if (kind) ctx.record.still = kind;
+  if (!note) return "";
+  const said =
+    note.kind === StillKind.Frozen
+      ? COMPUTER_ARG_PROBLEM.frozenInputs(note.inputs)
+      : COMPUTER_ARG_PROBLEM.stillInputs(note.inputs);
+  return `\n${said}`;
+}
+
+/** The session's helpers over its source, its options, the keeper of its clock and its watch on still inputs. */
+function sessionHelpers<T extends ComputerTarget>(
+  source: TargetSource<T>,
+  options: ComputerSessionOptions,
+  state: {
+    root: () => string;
+    loadedAt: () => number;
+    note: { value: string | null };
+    history: SessionHelpers["history"];
+  },
+  clock: ReturnType<typeof clockKeeper>,
+  watch: StillWatch,
+): SessionHelpers {
+  const numbering = folderNumbering(options.frameDir);
+  const readState = async (target: ComputerTarget): Promise<unknown> =>
+    target.state ? await target.state().catch(() => null) : null;
+  return {
+    root: state.root,
+    loadedAt: state.loadedAt,
+    history: state.history,
+    setupNote: () => state.note.value,
+    clearSetupNote: () => {
+      state.note.value = null;
+    },
+    cursor: (target, size) => target.pointer() ?? centre(size),
+    stateText: async (ctx, max = STATE_CHARS.default) => {
+      const read = await readState(ctx.target);
+      if (isGameState(ctx.target)) watch.seen(read);
+      return `${shownState(read, max)}${noticedLine(ctx, read)}`;
+    },
+    afterMove: async (ctx) => {
+      const read = await readState(ctx.target);
+      return `${shownState(read, STATE_CHARS.afterAction)}${judgeMove(watch, ctx, read)}${noticedLine(ctx, read)}`;
+    },
+    saveFrame: async (jpeg, name, mime = StillMimeType.Jpeg) => {
+      await ensureDir(options.frameDir);
+      await numbering.ready;
+      const ext = mime === StillMimeType.Png ? "png" : "jpg";
+      const base = `s${++numbering.shots}_${safePathSegment(name).slice(0, FRAME_NAME_CHARS)}`;
+      const file = path.join(options.frameDir, `${base}.${ext}`);
+      await writeFile(file, jpeg);
+      return file;
+    },
+    frame: (target, jpeg, caption, act) => source.frame(target as T, jpeg, caption, act),
+    waiting: clock.waiting,
+    inputting: clock.inputting,
+    driven: clock.driven,
+    observeByDefault: options.observeByDefault ?? false,
+  };
+}
+
+/** The context an action runs in. */
+function actionContext(
+  request: ComputerRequest,
+  loaded: TargetLoad,
+  setupNote: string | null,
+  helpers: SessionHelpers,
+): ActionContext {
+  const notes = [request.surfaceNote, request.observeNote].filter(Boolean);
+  return {
+    request,
+    target: loaded.target,
+    size: loaded.target.viewSize(),
+    caption: describeComputerAction(request),
+    act: computerAct(request),
+    note: loaded.note,
+    noteLine: setupNote ? `\nnote: ${setupNote}` : "",
+    surface: requestedSurface(request),
+    surfaceLine: notes.length ? `${notes.join("\n")}\n` : "",
+    helpers,
+    record: emptyRecord(),
+  };
+}
+
+/** A record with nothing in it yet. */
+function emptyRecord(): ActionRecord {
+  return { route: null, frame: null, simMs: null, applied: null };
+}
+
+/**
+ * A computer session over one target source, starting on the build at `initialRoot`. Loaded on
+ * the first action, then kept running between actions so a map the worker switched to stays
+ * switched — except for a paced or stepped session, whose clock runs only during its moves.
+ */
+export function computerSession<T extends ComputerTarget>(
+  source: TargetSource<T>,
+  initialRoot: string,
+  options: ComputerSessionOptions,
+): ComputerSession<T> {
+  const root = initialRoot;
+  let loadedAt = 0;
+  let moves = 0;
+  let caps = source.caps;
+  const note = { value: null as string | null };
+  const clock = clockKeeper(options);
+  const trace = traceKeeper(options);
+  const watch = stillWatch();
+  const ensureLoaded = sharedLoad(async (force: boolean): Promise<TargetLoad<T>> => {
+    const loaded = await source.load(root, force);
+    if (!loaded.fresh || loaded.problem) return loaded;
+    caps = loaded.target.caps;
+    await clock.onLoad(loaded.target);
+    loadedAt = Date.now();
+    note.value = loaded.note;
+    return loaded;
+  });
+  const helpers = sessionHelpers(
+    source,
+    options,
+    { root: () => root, loadedAt: () => loadedAt, note, history: trace.history },
+    clock,
+    watch,
+  );
+  const refuse = async (request: ComputerRequest, sentence: string): Promise<LiveToolResult> => {
+    await trace.write(request, describeComputerAction(request), emptyRecord(), null, true);
+    return sentence;
+  };
+  const act = async (request: ComputerRequest, loaded: TargetLoad<T>): Promise<LiveToolResult> => {
+    // The player this action is for stays addressed until another is named.
+    if (request.player !== undefined) loaded.target.selectPlayer?.(request.player);
+    const ctx = actionContext(request, loaded, loaded.note ?? note.value, helpers);
+    const answer = await (isHostAction(request.action) ? HOST_ACTIONS[request.action](ctx) : input(ctx)).catch(
+      (err: unknown) => {
+        ctx.record.failed = errorMessage(err);
+        return { text: COMPUTER_ARG_PROBLEM.actionFailed(request.action, ctx.record.failed), isError: true };
+      },
+    );
+    await trace.write(request, ctx.caption, ctx.record, loaded.target.pointer(), false);
+    return answer;
+  };
+  const run = async (name: string, args: Record<string, unknown>): Promise<LiveToolResult> => {
+    if (name !== (options.toolName ?? COMPUTER_TOOL_NAME)) return `unknown tool ${name}`;
+    const parsed = parseComputerArgs(args);
+    if (!parsed.ok) return parsed.error;
+    const request = parsed.request;
+    // Refused before the load when even what the target may do rules it out (nothing starts),
+    // and again after it, against what the loaded target says it can do.
+    const ruledOut = refusalOf(request, caps);
+    if (ruledOut) return refuse(request, ruledOut);
+    const loaded = await ensureLoaded(request.action === ComputerVerb.Reload);
+    if (loaded.problem) return loaded.problem;
+    const refused = refusalOf(request, caps);
+    if (refused) return refuse(request, refused);
+    const cost = movesOf(request);
+    if (options.maxActions !== undefined && moves + cost > options.maxActions) {
+      return refuse(request, COMPUTER_ARG_PROBLEM.budgetSpent(options.maxActions));
+    }
+    moves += cost;
+    return act(request, loaded);
+  };
+  return {
+    run,
+    ensureLoaded,
+    trace: () => trace.summary(clock.deterministic(), watch.total()),
+  };
+}
+
+/**
+ * The sentence for an action, or any step of a batch, the target cannot carry out, or for a player
+ * it does not play; null when it can.
+ */
+function refusalOf(request: ComputerRequest, caps: TargetCapabilities): string | null {
+  const own = unsupportedAction(request.action, caps) ?? unsupportedPlayer(request, caps);
+  if (own) return own;
+  for (const step of request.steps ?? []) {
+    const refused = unsupportedAction(step.action, caps);
+    if (refused) return refused;
+  }
+  return null;
+}

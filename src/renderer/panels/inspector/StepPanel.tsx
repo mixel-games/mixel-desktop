@@ -1,0 +1,244 @@
+/** The card of one step: its picture before and after, its tries, what the judges said and their notes, and its checks. */
+import type { JSX } from "react";
+import { useMemo, useState } from "react";
+import { t } from "../../../shared/i18n.ts";
+import {
+  cameraWords,
+  type IterationNode,
+  IterationStatus,
+  type RunGraph as RunGraphModel,
+  runIdOf,
+} from "../../run-graph.ts";
+import { openingView, type ShotView, shotViews, viewBefore } from "../../run-graph-pictures.ts";
+import { isLiveStep, judgesOn, leadStopped, type PartRow, STATE_TONE, type Step, stepPill } from "../../run-steps.ts";
+import { useStill } from "../../stills.ts";
+import { undoneBecause } from "../../words.ts";
+import { useRoundStill, useSavePointShot } from "../run-stills.ts";
+import { NotesSection, Panel, Para, Quote } from "./chrome.tsx";
+import { capitalise } from "./format.ts";
+import { Cameras, Compare, Single, TryThumb } from "./pictures.tsx";
+import { MadeSounds } from "./MadeSounds.tsx";
+import { LiveScreen, usePartScreen } from "./screen.tsx";
+import { Status } from "./tone.tsx";
+import type { StepPanelProps } from "./types.ts";
+
+/** What the build looked like before this step: the step it follows on the line, or the start. */
+const stepBefore = (row: PartRow, step: Step): Step | null =>
+  row.steps
+    .slice(0, row.steps.indexOf(step))
+    .filter((item) => item.onLine)
+    .at(-1) ?? null;
+
+/** The try a step's panel opens on: the one its row shows, else the latest. */
+function openingTry(step: Step): number {
+  const shown = step.shown ?? step.tries.at(-1);
+  return shown ? Math.max(0, step.tries.indexOf(shown)) : 0;
+}
+
+/** A picture's name on the camera switch and in the viewer: the lead's named one says what it is for. */
+const viewLabel = (view: ShotView): string => (view.changed ? t("What changed") : cameraWords(view.shot.camera));
+
+/**
+ * The before and after of the try on show, and everything the picture switch needs: it opens on the
+ * picture the step's card wears, and compares each camera only with that camera before it.
+ */
+function useStepPicture(props: StepPanelProps, node: IterationNode) {
+  const { graph, row, step, baseSrc } = props;
+  const views = useMemo(() => shotViews(node), [node]);
+  const card = useSavePointShot(node, node === step.shown ? step.earlier : null);
+  // A picture picked by hand holds for the try it was picked on; another try opens on its card's again.
+  const [picked, setPicked] = useState<{ node: string; key: string } | null>(null);
+  const pickedKey = picked?.node === node.id ? picked.key : null;
+  const view = views.find((item) => item.key === pickedKey) ?? openingView(views, card);
+  const live = graph.active && node.status === IterationStatus.Building;
+  const rightShot = view?.shot ?? null;
+  const right = useRoundStill(graph, node.facetId, node.iteration, rightShot?.path ?? null, live);
+  const beforeNode = stepBefore(row, step)?.shown ?? null;
+  const leftShot = beforeNode && view ? viewBefore(view, beforeNode) : null;
+  const leftStill = useStill(leftShot ? { run: leftShot.path } : null);
+  // The start's picture is the default camera's: the lead's named picture is framed its own way.
+  const baseLeft = view?.changed ? null : baseSrc;
+  const left = beforeNode ? leftStill : baseLeft;
+  const compare = beforeNode ? Boolean(leftShot) : Boolean(baseLeft);
+  const pick = (key: string): void => setPicked({ node: node.id, key });
+  return { views, view, pick, right, left, compare };
+}
+
+/** Folded into one node on the graph, the tries unfold here: pick one to see it above. */
+function TriesStrip({
+  graph,
+  tries,
+  node,
+  onPick,
+}: {
+  graph: RunGraphModel;
+  tries: IterationNode[];
+  node: IterationNode;
+  onPick: (at: number) => void;
+}): JSX.Element | null {
+  if (tries.length < 2) return null;
+  return (
+    <div role="group" aria-label={t("Tries")} className="flex flex-wrap gap-2.5 pt-1">
+      {tries.map((item, at) => (
+        <TryThumb
+          key={item.id}
+          graph={graph}
+          node={item}
+          n={at + 1}
+          selected={item === node}
+          live={graph.active && item.status === IterationStatus.Building}
+          onSelect={() => onPick(at)}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** The judges' words on the try on show, and who stopped or undid it; the card's status says what became of it. */
+function StepStory({ step, node }: { step: Step; node: IterationNode }): JSX.Element | null {
+  const tries = step.tries;
+  const n = tries.indexOf(node) + 1;
+  const said = judgesOn(node);
+  // Who stopped the step is a fact about the step, whichever try is looked at.
+  const stoppedTry = [...tries].reverse().find((item) => leadStopped(item));
+  const stopped = stoppedTry ? leadStopped(stoppedTry) : null;
+  const undone = node.status === IterationStatus.Rolled && !said;
+  if (!said && !stopped && !undone) return null;
+  return (
+    <div className="flex flex-col gap-2.5">
+      {said ? (
+        <Quote label={tries.length > 1 ? t("Reviewers · try {number}", { number: n }) : t("Reviewers")}>“{said}”</Quote>
+      ) : null}
+      {stopped ? <Para quiet>{capitalise(stopped)}.</Para> : null}
+      {undone ? (
+        <Para quiet>{t("Undone because {reason}.", { reason: undoneBecause(node.verdictSource, node.verdict) })}</Para>
+      ) : null}
+    </div>
+  );
+}
+
+/** The label of the still on the right: the try on show, this step, or this one try. */
+function rightLabelOf(step: Step, n: number): string {
+  if (step.tries.length > 1) return t("Try {number}", { number: n });
+  return step.onLine ? t("This step") : t("This try");
+}
+
+/** A try's saved stills: before and after when there is a before, else the one; and the camera switch. */
+function TryStills({
+  picture,
+  onLine,
+  label,
+  onOpen,
+}: {
+  picture: ReturnType<typeof useStepPicture>;
+  onLine: boolean;
+  label: string;
+  onOpen: () => void;
+}): JSX.Element {
+  return (
+    <>
+      {picture.compare ? (
+        <Compare
+          left={picture.left}
+          right={picture.right}
+          leftLabel={onLine ? t("Before") : t("In your build")}
+          rightLabel={label}
+          onOpen={onOpen}
+        />
+      ) : (
+        <Single src={picture.right} label={label} onOpen={onOpen} />
+      )}
+      <Cameras
+        views={picture.views.map((view) => ({ key: view.key, label: viewLabel(view) }))}
+        value={picture.view?.key ?? null}
+        onChange={picture.pick}
+      />
+    </>
+  );
+}
+
+/** The panel of one step of a part, opened on the try its node shows. */
+export function StepPanel(props: StepPanelProps): JSX.Element | null {
+  const tries = props.step.tries;
+  const [index, setIndex] = useState(() => openingTry(props.step));
+  const node = tries[Math.min(index, tries.length - 1)];
+  if (!node) return null;
+  return <StepView {...props} node={node} onPick={setIndex} />;
+}
+
+function StepView(props: StepPanelProps & { node: IterationNode; onPick: (at: number) => void }): JSX.Element {
+  const { graph, step, node } = props;
+  const tries = step.tries;
+  const picture = useStepPicture(props, node);
+  // The try in hand, while its agent works: the card shows its screen, live, instead of its stills.
+  const screen = usePartScreen(props.project, runIdOf(graph), step.facetId, graph.active && isLiveStep(step));
+  const liveFrame = node === tries.at(-1) ? screen.frame : null;
+  const n = tries.indexOf(node) + 1;
+  const rightLabel = rightLabelOf(step, n);
+  const tryTitle = t("{name} · try {number}", { name: step.name, number: n });
+  const open = (): void => {
+    const views = picture.views;
+    if (!views.length) return;
+    const items = views.map((view) => ({
+      path: view.shot.path,
+      src: null,
+      title: tryTitle,
+      caption: view.changed ? viewLabel(view) : t("camera: {camera}", { camera: viewLabel(view) }),
+    }));
+    props.onLight(
+      items,
+      Math.max(
+        0,
+        views.findIndex((view) => view.key === picture.view?.key),
+      ),
+    );
+  };
+  const several = tries.length > 1;
+  const reply = {
+    label: several ? tryTitle : step.name,
+    placeholder: t("What should the worker do instead?"),
+    target: {
+      facetId: node.facetId,
+      iteration: node.iteration,
+      // A note names a real camera: the lead's named picture is no camera of the game's.
+      ...(picture.view && !picture.view.changed ? { camera: picture.view.shot.camera } : {}),
+    },
+  };
+  return (
+    <Panel
+      id={step.id}
+      label={t("Selected step")}
+      title={step.name}
+      status={
+        <Status
+          tone={STATE_TONE[step.state]}
+          meta={several ? t("{count, plural, other {# tries}}", { count: tries.length }) : null}
+        >
+          {stepPill(step, graph.active)}
+        </Status>
+      }
+      onClose={props.onClose}
+      reply={reply}
+      onReply={props.onReply}
+      media={
+        <div className="flex flex-col gap-2.5">
+          {liveFrame ? (
+            <LiveScreen
+              frame={liveFrame}
+              trail={screen.trail}
+              label={tryTitle}
+              onOpen={(src, caption) => props.onLight([{ path: null, src, title: tryTitle, caption }], 0)}
+            />
+          ) : (
+            <TryStills picture={picture} onLine={step.onLine} label={rightLabel} onOpen={open} />
+          )}
+          <TriesStrip graph={graph} tries={tries} node={node} onPick={props.onPick} />
+          <MadeSounds project={props.project} cards={step.assets ?? []} />
+        </div>
+      }
+    >
+      <StepStory step={step} node={node} />
+      <NotesSection notes={node.notes} />
+    </Panel>
+  );
+}

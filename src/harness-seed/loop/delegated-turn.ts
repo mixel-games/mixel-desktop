@@ -1,0 +1,1603 @@
+/**
+ * Chat with a contractor engine selected: pick (or scaffold) the game workspace, hand the person's
+ * words over as they wrote them, with Genex's context as the session's system text (chat-session.ts
+ * `chatContext`), and log the whole thing exactly like a `delegate_to_contractor` tool call so the
+ * transcript reads the same either way. The chat's own session is handed the Loop's start
+ * (start-autopilot.ts), and the question card while the folder has no kind; what it records is
+ * executed here. After a run it led, the same session also keeps the run's controls
+ * (after-loop-run.ts), and a resume it records is handed back for the chat to do once the reply ends.
+ */
+import { appLanguage } from "./app-language.ts";
+import {
+  bookmarkedGameSession,
+  chatContext,
+  lastContractorSession,
+  nameFromAsk,
+  resolveChatProject,
+} from "./chat-session.ts";
+import { switchesGameHarness } from "./steer-switch.ts";
+// The Loop's start is bridged to the session (MCP for Claude, the bridge command for Codex) — one
+// definition, two transports.
+import { startAutopilot } from "./start-autopilot.ts";
+import { askUser, recordInterviewQuestion } from "./interview-question.ts";
+import { afterLoopRunGrant, resumeAsked } from "./after-loop-run.ts";
+import { type LegSwitch, type SessionCall, steeredCall, type TurnSwitches } from "./chat-steer.ts";
+import { MessageFrom } from "./steer-delivery.ts";
+import { changesSettings } from "./steer-switch.ts";
+import { type DescribedEngine, endsTurnFor, switchedSettings, type TurnSettings } from "./turn-switch.ts";
+import { WorkersEnd } from "./workers/carry.ts";
+import { holdsWebGame } from "./web-game.ts";
+import { factsOfGame, kindPending, seenInWindow, servedAsWeb, servedFactsOf } from "./folder-facts.ts";
+import { kindKey } from "./web-build.ts";
+import { factsReadyNotice, kindFirstNotice } from "./project-prompts.ts";
+import { effortCap } from "./effort-cap.ts";
+import {
+  endOfTurnCheckpoint,
+  fireHooks,
+  HookEvent,
+  type HookScope,
+  hooksOn,
+  READY_POLL_MS,
+  READY_WAIT_MS,
+  pendingLine,
+  READY_WORDS,
+  waitReady,
+} from "./hooks.ts";
+import { momentLines } from "./moment-lines.ts";
+import { GenexLine, sayGenexLine } from "./genex-lines.ts";
+import { EngineFailure, StopReason } from "./outage.ts";
+import { HostMethod } from "./host-methods.ts";
+import { EventKind, RunEvent } from "./run-events.ts";
+import { clip, CLIP_BRIEF, CLIP_GAME_TITLE } from "./text.ts";
+import { SECOND_MS, sleep } from "./time.ts";
+import { recordFirstPreview } from "./first-preview.ts";
+import { canFallBack, runToolLoop } from "./tool-loop.ts";
+import { goesOn, historyNotice } from "./chat-continuity.ts";
+import { compactedSummary, endedByCompaction } from "./compaction-log.ts";
+import { TurnStop, sayInTurn } from "./turn-record.ts";
+import { type ChatWorkersSeat, chatWorkersGrant, rescopeChatWorkers, withChatWorkers } from "./workers/chat-workers.ts";
+import type { TurnOptions, TurnOutcome } from "./turn-loop.ts";
+import { folderLabelOf } from "./workers/identity.ts";
+import type { AnyRecord, CallResult, HarnessCtx, HarnessTool, ToolCtx, ToolOutcome } from "../types/harness.d.ts";
+import type {
+  BuildObservation,
+  ContentStamps,
+  ReadyResult,
+  DelegateImage,
+  DelegateResult,
+  MessageOrigin,
+  PluginKindOffer,
+  StudioToolSpec,
+} from "../types/host-api.d.ts";
+
+/** How long a loaded preview settles before it is read, when the studio cannot say whether it is up. */
+const PREVIEW_SETTLE_MS = 1.5 * SECOND_MS;
+/**
+ * Whose engine call a `messages` record's `usage` reports when it is not the chat's own
+ * (`usage_source`). `delegation`: a delegated turn's reply carrying its contractor's report, which
+ * the turn's `build_observation` repeats; readers count that call once. Never rename a value; the
+ * app's copy is `MessageUsageSource` in `shared/event-log.ts` (tests/conformance/seed-contracts.test.ts).
+ * It lives here, not in run-events.ts, so a run-events.ts an agent edited and kept still loads.
+ */
+export const MessageUsageSource = {
+  Delegation: "delegation",
+} as const;
+export type MessageUsageSource = (typeof MessageUsageSource)[keyof typeof MessageUsageSource];
+/** The tool name the transcript records a delegation under (the app reads it as `DELEGATE_TOOL` in `shared/chat-run.ts`). */
+export const DELEGATE_TOOL = "delegate_to_contractor";
+
+/** "claude-code is throttled (usage limit reached)": an engine's outage, as a fallback names it. */
+function outageWords(engine: string, kind: string, detail: string | undefined): string {
+  return `${engine} is ${kind === EngineFailure.RateLimit ? "throttled" : "unreachable"} (${detail ?? kind})`;
+}
+
+/** What the chat is told. */
+const MESSAGE = {
+  delegationFailed: "delegation failed",
+  alreadyBuilding: (detail: string) =>
+    `${detail}. Your message was not sent to it — send it again once the current build finishes.`,
+  signIn: (engineLabel: string) =>
+    `${engineLabel} needs you to sign in again. Your project is still here — sign in, then Keep going.`,
+  outOfUsage: (engine: string, detail: string | undefined) =>
+    `${engine} is out of usage: ${detail ?? "usage limit reached"}. Nothing was built by another model — wait for the reset, sign into a different account (Review → Models → "Use a different account…"), or pick another engine and resend.`,
+  continuingOn: (engine: string, kind: string, detail: string | undefined, next: string) =>
+    `${outageWords(engine, kind, detail)} — continuing the run on ${next} so the build isn't lost.`,
+  continuingChatOn: (engine: string, kind: string, detail: string | undefined, next: string) =>
+    `${outageWords(engine, kind, detail)} — continuing on ${next}.`,
+  notSwitched: (engine: string, kind: string, detail: string | undefined) =>
+    `${engine} is ${kind === EngineFailure.RateLimit ? "throttled right now" : "unreachable"} (${detail ?? kind}). I didn't switch to another model — wait a bit and resend, or pick a different engine.`,
+  stoppedBeforeWork: "stopped before it started",
+  launchedAnyway: (ending: string) =>
+    `The session ended early (${ending}) after recording the launch — starting the build anyway.`,
+  resumedAnyway: (ending: string) =>
+    `The session ended early (${ending}) after asking to resume the build — resuming it anyway.`,
+  loadFailed: (error: string) => `⚠ The game failed to load: ${error}`,
+  blackScreen: (reasons: readonly string[]) =>
+    `⚠ The game loads but ${reasons.join(" and ")} — say "fix the black screen" and I'll send the contractor back in.`,
+  consoleErrors: (count: number) =>
+    `⚠ The preview shows ${count} console error${count === 1 ? "" : "s"} — say "fix the console errors" and I'll send the contractor back in.`,
+  loadsClean: "The game loads clean in the preview.",
+  done: "Done.",
+  pickUp: " — send a message to pick up where it left off",
+} as const;
+
+/** What a delegated turn works with once its chat is read and its folder chosen. */
+interface Handoff {
+  ask: string;
+  /** The chat's own session is handed the Loop's start (`launches`). */
+  launches: boolean;
+  /** The contractor session this chat resumes, if any. */
+  resume: string | null;
+  switchedHarness: boolean;
+  /** The chat so far, for a session that starts in a chat that began before it (`historyNotice`); "" for none. */
+  history: string;
+  /** The same with the ask kept: the history once the prompt is Genex's line, not the ask (`withFactsNow`). */
+  historyWithAsk: string;
+  hasPriorAsk: boolean;
+  project: string;
+  descriptor: GameProject | null;
+  projectDir: string | null;
+  scaffolded: boolean;
+  /** The question card is bridged in: on a folder that still has no kind (`offersCard`). */
+  questionCard: boolean;
+  /** "folder AI Games/rift", never an absolute path — the last two segments say it all. */
+  folderLabel: string;
+  extraReads: string[];
+  /** When the build was handed over: the start its first ready preview is timed from. */
+  startedAt: number;
+}
+
+type GameProject = CallResult<"game.list">[number];
+type DelegatedOptions = TurnOptions & { engine: string; engineLabel: string };
+
+/** The answer of a builder that never started: the user stopped the turn while it prepared. */
+function stoppedBeforeWork(engine: string): DelegateResult {
+  return {
+    ok: false,
+    engine,
+    turns: 0,
+    usage: {},
+    summary: "",
+    stopReason: StopReason.Stopped,
+    errorText: MESSAGE.stoppedBeforeWork,
+  };
+}
+
+/** Run one chat turn on a delegated engine: the ask handed to its contractor. */
+export async function runDelegatedTurn(ctx: HarnessCtx, options: DelegatedOptions): Promise<TurnOutcome> {
+  const chat = await readChat(ctx, options);
+  const handoff = await placeHandoff(ctx, options, chat);
+  // What the game's plugins say as the turn starts, its session reads first: nothing holds the turn back.
+  const startNotice = await turnStartNotice(ctx, options, handoff);
+  // The chat's own session may run workers for this turn: they stop when it ends, however it ends —
+  // unless it launched a Loop, which takes them over (workers/carry.ts).
+  try {
+    return await withChatWorkers(
+      ctx,
+      chatWorkersSeat(options, handoff),
+      () => handOver(ctx, options, handoff, startNotice),
+      workersEndOf,
+    );
+  } finally {
+    await turnMoment(ctx, options, handoff, HookEvent.TurnEnd);
+  }
+}
+
+/** What becomes of the turn's workers as it ends: the Loop it launched takes them over; any other end stops them. */
+function workersEndOf(outcome: TurnOutcome): WorkersEnd {
+  return outcome.stopped === TurnStop.LaunchRun ? WorkersEnd.Carry : WorkersEnd.Stop;
+}
+
+/** A chat turn's moment as its game's plugins are told it: its chat, and the message it answers. */
+function turnScope(options: DelegatedOptions, handoff: Handoff): HookScope {
+  const turn = options.steer?.messageId ?? options.turnId;
+  return { project: handoff.project, threadId: options.threadId, turn };
+}
+
+/** A chat turn's moment for the game as the turn found it. Never a run's turn. */
+async function turnMoment(ctx: HarnessCtx, options: DelegatedOptions, handoff: Handoff, on: HookEvent) {
+  if (options.runId) return null;
+  return fireHooks(ctx, handoff.descriptor, on, turnScope(options, handoff));
+}
+
+/**
+ * The chat turn's start (`turn.start`), before any engine works on it: what the game's plugins said
+ * (a step's block, Genex's hold among it), as one notice for the turn's session; null when they said
+ * nothing, and for a run's turn. It never ends the turn: the session reads it and decides.
+ */
+async function turnStartNotice(ctx: HarnessCtx, options: DelegatedOptions, handoff: Handoff): Promise<string | null> {
+  if (options.runId) return null;
+  const lines = await momentLines(ctx, handoff.descriptor, HookEvent.TurnStart, turnScope(options, handoff));
+  return lines.length ? lines.join("\n") : null;
+}
+
+/**
+ * The workers a chat turn offers its session from, or null: only the chat's own turn (its message
+ * steers it), never a run's builder, and only in a game folder.
+ */
+function chatWorkersSeat(options: DelegatedOptions, handoff: Handoff): ChatWorkersSeat | null {
+  const { steer, runId, threadId, engine, model, effort } = options;
+  const { project, projectDir, folderLabel, descriptor } = handoff;
+  if (!steer || runId || !projectDir) return null;
+  return {
+    game: descriptor,
+    threadId,
+    turn: steer.messageId,
+    ...(options.text ? { ask: options.text } : {}),
+    engine,
+    ...(model ? { model } : {}),
+    // A worker thinks at most as hard as any run's worker (effort-cap.ts).
+    ...(effort ? { effort: effortCap(effort, false) } : {}),
+    ...(options.roles ? { roles: options.roles } : {}),
+    project,
+    gameDir: projectDir,
+    folderLabel,
+    facts: factsOfGame(descriptor),
+    holds: descriptor?.holds ?? null,
+  };
+}
+
+/**
+ * The turn's ask, handed to its contractor in the folder chosen for it (with Genex's notice of what
+ * the game's plugins said as it started, `startNotice`), and what it did reported.
+ */
+async function handOver(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  handoff: Handoff,
+  startNotice: string | null,
+): Promise<TurnOutcome> {
+  // Genex's context, the session's system text on every leg: the folder and the app's language, which
+  // no turn changes (chat-session.ts `chatContext`).
+  const context = chatContext({ folderLabel: handoff.folderLabel, appLanguage: await appLanguage(ctx) });
+  await recordHandoff(ctx, options, handoff);
+  const callId = await recordDelegateRequest(ctx, options, handoff);
+  // A read-only turn is told apart from a build by what it did to the folder's content.
+  const before = options.runId ? UNKNOWN_STAMPS : await contentStamps(ctx, handoff.project);
+  // How the turn runs: a message the person sends while it works may change it (steer-switch.ts).
+  const seat = await seatOf(ctx, options, handoff, { context, startNotice });
+  let result: DelegateResult;
+  try {
+    // A Stop while the turn prepared: no builder runs yet for it to abort, so none starts.
+    result = ctx.cancelled ? stoppedBeforeWork(options.engine) : await delegateResuming(ctx, seat);
+  } catch (err: any) {
+    return switchedOutcome(seat, await handleDelegateFailure(ctx, seat.options, handoff.project, callId, err));
+  }
+  return switchedOutcome(seat, await afterDelegation(ctx, seat, { callId, before, result }));
+}
+
+/** What the turn's delegation left: its call, the folder before it, and the session's result. */
+interface Delegation {
+  callId: string;
+  before: ContentStamps;
+  result: DelegateResult;
+}
+
+/** The delegation's result recorded, bookmarked and reported on the settings the turn ended on. */
+async function afterDelegation(ctx: HarnessCtx, seat: Seat, delegation: Delegation): Promise<TurnOutcome> {
+  const { options, handoff } = seat;
+  const { turnId, engine } = options;
+  const { callId, before, result } = delegation;
+  await recordDelegateResult(ctx, turnId, callId, result);
+  await bookmarkSession(ctx, sessionOptions(seat), handoff.project, result);
+  // Stop must not launch a recorded build or start a new preview health pass.
+  if (result.stopReason === StopReason.Stopped) {
+    ctx.notify("game.changed", { project: handoff.project });
+    await sayGenexLine(ctx, turnId, GenexLine.Stopped);
+    return { stopped: TurnStop.Aborted, round: 0, engine };
+  }
+  // Before anything the turn recorded starts (a build, a run), and before the folder is compared.
+  const saved = await turnCheckpoint(ctx, options, handoff);
+  const change = await folderChange(ctx, handoff.project, before);
+  // Anything at all refreshes the chat's view of the game; a read-only setup or status turn
+  // changed nothing and keeps the current preview.
+  if (change.any) ctx.notify("game.changed", { project: handoff.project });
+  // A build started before the project has a kind waits for it: the same session makes it first.
+  const kinds = await kindsBeforeLaunch(ctx, seat, result);
+  if (kinds.length > 0) return kindFirst(ctx, seat, result, { kinds, saved });
+  const outcome = await finishTurn(ctx, options, handoff, `${callId}_intake`, result, change);
+  // Said after the builder's own report, which it follows from.
+  if (saved) await sayInTurn(ctx, turnId, saved);
+  // A turn that changed what the project is goes on by itself, with the tools for its new kind.
+  return continueOnNewFacts(ctx, seat, { result, outcome });
+}
+
+/**
+ * The kinds a launch the session recorded waits for, or none when it starts as recorded. It waits on
+ * the chat's own turn (the question card's case: a folder with no kind yet) when the session answered with a session to go on in and recorded no
+ * question or resume, which the turn answers first, and the game still has no kind as the turn ends
+ * (the session may have made it before its launch). A launch that starts on a game with no kind
+ * takes the web starter, which no later call of the build can change.
+ */
+async function kindsBeforeLaunch(ctx: HarnessCtx, seat: Seat, result: DelegateResult): Promise<PluginKindOffer[]> {
+  const { options, handoff } = seat;
+  if (!handoff.questionCard || !launchRecorded(handoff, result) || !goesOnFrom(result)) return [];
+  const recorded = result.studioToolCalls ?? [];
+  if (recorded.some((call) => call.name === askUser.name)) return [];
+  if (options.afterLoopRun && resumeAsked(options.afterLoopRun, recorded)) return [];
+  if (!kindPending(await gameAtTurnEnd(ctx, handoff))) return [];
+  const plugins = await ctx.call(HostMethod.PluginsTools, { project: handoff.project }).catch(() => null);
+  const kinds = Array.isArray(plugins?.kinds) ? plugins.kinds : [];
+  return kinds.filter((kind) => kind.game !== false);
+}
+
+/** Whether the session's answer records the Loop's start it was handed. */
+const launchRecorded = (handoff: Handoff, result: DelegateResult): boolean =>
+  handoff.launches && (result.studioToolCalls ?? []).some((call) => call.name === startAutopilot.name);
+
+/** Whether the session answered as it should, with a session to go on in. */
+const goesOnFrom = (result: DelegateResult): boolean => result.ok && Boolean(result.sessionId);
+
+/** What a held launch carries on with: the kinds on offer, and the checkpoint's line when the turn saved one. */
+interface HeldLaunch {
+  kinds: PluginKindOffer[];
+  saved: string | null;
+}
+
+/**
+ * The launch held for the project's kind (`kindsBeforeLaunch`): the session's reply is said, then the
+ * same session goes on, told to make the kind first and start the build again. Once it has (a new
+ * kind), it goes on with that kind's tools (`continueOnNewFacts`), where its launch starts the build.
+ * A launch recorded again while the game still has no kind starts as recorded: it is held once.
+ */
+async function kindFirst(ctx: HarnessCtx, seat: Seat, result: DelegateResult, held: HeldLaunch): Promise<TurnOutcome> {
+  const { turnId, engine } = seat.options;
+  const summary = result.summary?.trim();
+  if (summary) await sayInTurn(ctx, turnId, summary);
+  if (held.saved) await sayInTurn(ctx, turnId, held.saved);
+  const tools = { launch: startAutopilot.name, ask: askUser.name };
+  const waiting: FinishedTurn = { result, outcome: { stopped: TurnStop.Done, round: 0, engine } };
+  const leg = await legInSession(ctx, seat, waiting, kindFirstNotice(engine, held.kinds, tools));
+  return leg.result ? continueOnNewFacts(ctx, seat, { result: leg.result, outcome: leg.outcome }) : leg.outcome;
+}
+
+// ── switch: a message sent while the turn works may change how it runs ──
+
+/**
+ * How the chat's turn runs now: its options and handoff, Genex's context for its system text and
+ * its start's notice, and the message whose settings it follows — the one it answers, or the last
+ * that changed them. A switch replaces its options, handoff and message (steer-switch.ts); the legs
+ * and the turn's end read them as they are then.
+ */
+interface Seat {
+  options: DelegatedOptions;
+  handoff: Handoff;
+  /** Genex's context, the session's system text on every leg (chat-session.ts `chatContext`). */
+  context: string;
+  /** The message whose settings the turn follows; null when the turn takes no switches. */
+  asked: AnyRecord | null;
+  /** The engines as the host describes them, read once as the turn starts. */
+  described: DescribedEngine[];
+  /** The message the turn answers: a switch moves `asked` on from it. */
+  firstAsked: AnyRecord | null;
+  /**
+   * The engine and model the last leg ran on: a switch followed as the turn ended ran no leg, so the
+   * session it saves is still the one these made.
+   */
+  ran?: { engine: string; model?: string };
+  /**
+   * Genex's notice of what the game's plugins said as the turn started (`turnStartNotice`), told on
+   * its first leg a session answered and again to every new session, as the chat so far is; null
+   * when they said nothing.
+   */
+  startNotice: string | null;
+  /** A leg of the turn has answered: from then on only a new session is told the start's notice. */
+  startTold?: boolean;
+}
+
+/** What a turn's seat starts with besides its options and handoff: Genex's context and the start's notice. */
+interface SeatStart {
+  context: string;
+  startNotice: string | null;
+}
+
+/** The engine and model these options run a leg on. */
+const ranOn = (options: DelegatedOptions): { engine: string; model?: string } => ({
+  engine: options.engine,
+  ...(options.model ? { model: options.model } : {}),
+});
+
+/**
+ * The seat's call: one leg on its settings now, with Genex's context as its system text and its
+ * notices (`legNotices`); remembered as the engine and model its session is on once it answered (a
+ * leg cut off before it started made no session).
+ */
+function seatCall(ctx: HarnessCtx, seat: Seat): SessionCall {
+  return async (prompt, resume, images, from) => {
+    const on = ranOn(seat.options);
+    const leg = { prompt, resume, images, from, system: seat.context, notices: legNotices(seat, resume) };
+    const result = await delegate(ctx, seat.options, seat.handoff, leg);
+    seat.ran = on;
+    seat.startTold = true;
+    return result;
+  };
+}
+
+/**
+ * Genex's notices for one leg: for a leg that starts a new session in a chat that began before it,
+ * the chat so far; and the turn's start notice until a leg has answered, then again to a new session.
+ */
+function legNotices(seat: Seat, resume: string | null): string[] {
+  const newSession = !resume;
+  const needsHistory = newSession || (seat.handoff.switchedHarness && resume === seat.handoff.resume);
+  const history = needsHistory && seat.handoff.history ? [seat.handoff.history] : [];
+  const startUntold = newSession || !seat.startTold;
+  return seat.startNotice && startUntold ? [...history, seat.startNotice] : history;
+}
+
+/** The turn's options as its session was made: on the engine and model its last leg ran on. */
+function sessionOptions(seat: Seat): DelegatedOptions {
+  const { ran, options } = seat;
+  if (!ran) return options;
+  return { ...options, engine: ran.engine, model: ran.model } as DelegatedOptions;
+}
+
+/**
+ * The turn's first seat. It takes switches only as the chat's own turn answering a message the
+ * dispatch named (`asked`, chat-dispatch.ts): never a run's builder.
+ */
+async function seatOf(ctx: HarnessCtx, options: DelegatedOptions, handoff: Handoff, start: SeatStart): Promise<Seat> {
+  const asked = options.asked ?? null;
+  const switches = asked !== null && Boolean(options.steer) && !options.runId;
+  const described = switches ? await ctx.call(HostMethod.EngineDescribe, {}).catch(() => []) : [];
+  const taken = switches ? asked : null;
+  const engines = Array.isArray(described) ? described : [];
+  return { options, handoff, ...start, asked: taken, described: engines, firstAsked: taken, ran: ranOn(options) };
+}
+
+/** The settings a seat runs on, as a switch weighs them. */
+function settingsOf(options: DelegatedOptions): TurnSettings {
+  return {
+    engine: options.engine,
+    engineLabel: options.engineLabel,
+    ...(options.model ? { model: options.model } : {}),
+    ...(options.effort ? { effort: options.effort } : {}),
+    preferences: options.preferences,
+    ...(options.roles ? { roles: options.roles } : {}),
+    ...(options.afterLoopRun ? { afterLoopRun: options.afterLoopRun } : {}),
+  };
+}
+
+/** The turn's switches: which messages change it, which it can take, and going on with one. */
+function turnSwitches(ctx: HarnessCtx, seat: Seat): TurnSwitches | undefined {
+  if (!seat.asked) return undefined;
+  return {
+    changes: (item) => changesSettings(item, seat.asked ?? {}),
+    takes: (item) => !endsTurnFor(settingsOf(seat.options), item, seat.described),
+    apply: (item) => switchSeat(ctx, seat, item),
+  };
+}
+
+/**
+ * Go on with `item`'s settings: the turn's options and handoff as a turn started with it would have
+ * them, which the next leg's engine, model and effort are. Its session goes on — or, on another
+ * engine, a new one starts with everything the turn was told and the chat so far.
+ */
+async function switchSeat(ctx: HarnessCtx, seat: Seat, item: AnyRecord): Promise<LegSwitch> {
+  const before = settingsOf(seat.options);
+  const settings = switchedSettings(before, item, seat.described);
+  const options: DelegatedOptions = { ...seat.options, ...settings, asked: item } as DelegatedOptions;
+  const newSession = settings.engine !== before.engine;
+  const handoff: Handoff = { ...seat.handoff, ...(newSession ? { resume: null } : {}) };
+  Object.assign(seat, { options, handoff, asked: item });
+  rescopeWorkers(options);
+  return { call: seatCall(ctx, seat), newSession };
+}
+
+/** Workers the turn starts after a switch run on its settings: its engine, model, effort and roles. */
+function rescopeWorkers(options: DelegatedOptions): void {
+  if (!options.steer) return;
+  const effort = options.effort ? effortCap(options.effort, false) : undefined;
+  rescopeChatWorkers(options.threadId, options.steer.messageId, {
+    engine: options.engine,
+    model: options.model,
+    effort,
+    roles: options.roles ?? null,
+  });
+}
+
+/**
+ * The turn's outcome with the settings it ended on: what it asked for once the reply ends (a launch,
+ * a resume) goes out with the settings of the message it followed last (chat-dispatch.ts
+ * `afterTheReply`). A turn no message switched says nothing more.
+ */
+function switchedOutcome(seat: Seat, outcome: TurnOutcome): TurnOutcome {
+  const { asked } = seat;
+  if (!asked || asked === seat.firstAsked) return outcome;
+  return { ...outcome, details: { ...(outcome.details ?? {}), followed: asked } };
+}
+
+/**
+ * Genex's checkpoint at the end of a chat's own turn (a run's turn has its own saves), for the game
+ * as the turn ends: the line the chat is told, or null.
+ */
+async function turnCheckpoint(ctx: HarnessCtx, options: DelegatedOptions, handoff: Handoff): Promise<string | null> {
+  if (options.runId) return null;
+  const turn = { project: handoff.project, threadId: options.threadId };
+  return endOfTurnCheckpoint(ctx, turn, await gameAtTurnEnd(ctx, handoff));
+}
+
+/**
+ * The session's recorded question or launch is executed here, by the harness — the engine only
+ * ferried it; a resume after a run goes back to the chat. A turn that recorded none was an
+ * ordinary contractor turn (an answer, research, a plan, an edit) and is reported like any chat
+ * build.
+ */
+async function finishTurn(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  handoff: Handoff,
+  intakeId: string,
+  result: DelegateResult,
+  change: FolderChange,
+): Promise<TurnOutcome> {
+  const recorded = result.studioToolCalls ?? [];
+  // After a paused run the session may ask to resume it: the chat does that once the reply ends.
+  const resume = options.afterLoopRun ? resumeAsked(options.afterLoopRun, recorded) : null;
+  if (resume) return handBack(ctx, options, result, { resumeRun: resume });
+  // The chat's own session may launch; one asked to choose its engine may ask.
+  const question = handoff.questionCard ? recorded.find((c) => c.name === askUser.name) : undefined;
+  const launch = handoff.launches ? recorded.find((c) => c.name === startAutopilot.name) : undefined;
+  // A question is not approval to start. Even if the model also recorded a launch, wait for
+  // the actual answer. The same persisted session receives that answer on the next turn.
+  if (result.ok && question) return askInChat(ctx, options, handoff, result, question.args, change);
+  if (launch) return launchFromChat(ctx, options, handoff, intakeId, result, launch.args);
+  return reportBuild(ctx, options, handoff, result, change);
+}
+
+/** A finished turn as it stands: the builder's result and the turn's outcome. */
+type FinishedTurn = { result: DelegateResult; outcome: TurnOutcome };
+
+/** Whether a chat's own turn (no run's) ended as it should, with a session to go on in. */
+function endedWithSession(options: DelegatedOptions, turn: FinishedTurn): boolean {
+  if (options.runId) return false;
+  return turn.outcome.stopped === TurnStop.Done && turn.result.ok && Boolean(turn.result.sessionId);
+}
+
+/**
+ * A chat's own turn that changed what its project is (the served facts at its end differ from its
+ * start's: a port, a link to an Unreal project, or project files it wrote): tools are fixed per
+ * turn, so the same session goes on by itself, with the tools for the new kind, told the kind in
+ * Genex's line (`factsReadyNotice`): its system text never says what the folder holds. A turn
+ * that linked the game to an engine project, or switched its link to another, first waits until the
+ * game's plugins say its apps are ready (`health`, `waitUntilReady`): that project's editor may still
+ * be opening. One that never gets ready (a step blocks, or the wait's cap passes) goes on too, told
+ * why: the agent opens, reopens or waits for its app itself; only while the person is using the app
+ * (Genex's own hold) does nothing go on. Any other change goes on at once, whatever `health` would say. A run's turn, a turn
+ * that did not end as it should, one whose facts are the same (a folder with no kind that took the
+ * web starter included) and one whose game still has no facts end as they did.
+ */
+async function continueOnNewFacts(ctx: HarnessCtx, seat: Seat, turn: FinishedTurn): Promise<TurnOutcome> {
+  const { options, handoff } = seat;
+  if (!endedWithSession(options, turn)) return turn.outcome;
+  const game = await gameAtTurnEnd(ctx, handoff);
+  // Still no facts (files of its own that no rule knows give no kind): nothing new to go on with.
+  if (factsOfGame(game).length === 0) return turn.outcome;
+  // A plugin's web build (Godot exporting its game for the web) leaves the game the kind it was.
+  if (kindKey(servedFactsOf(handoff.descriptor)) === kindKey(servedFactsOf(game))) return turn.outcome;
+  const next = await withFactsNow(ctx, handoff, game);
+  const waited = linkedAnew(handoff.descriptor, game) ? await waitUntilReady(ctx, options, next) : READY;
+  if (waited.wait === ReadyWait.Stopped) return { stopped: TurnStop.Aborted, round: 0, engine: options.engine };
+  if (waited.wait === ReadyWait.Held) return turn.outcome;
+  // The seat runs on the new kind from now on: a switch sent meanwhile starts from it.
+  seat.handoff = next;
+  const notReady = waited.wait === ReadyWait.NotReady ? waited.reason : undefined;
+  return goOnInSession(ctx, seat, turn, factsReadyNotice(servedFactsOf(game), notReady));
+}
+
+/** The engine project a game is linked to, or null: a web game, or a folder whose project isn't linked. */
+const engineLinkOf = (game: Handoff["descriptor"]): string | null => game?.engine?.project ?? null;
+
+/** Whether the turn linked the game to an engine project, or switched its link, and its plugins answer `health`. */
+function linkedAnew(before: Handoff["descriptor"], after: Handoff["descriptor"]): boolean {
+  const link = engineLinkOf(after);
+  return link !== null && link !== engineLinkOf(before) && hooksOn(after, HookEvent.Health);
+}
+
+/**
+ * How a wait until the game's apps are ready ended: ready, Stop, not ready (the chat was told why), or
+ * held for the person, who is using the app.
+ */
+const ReadyWait = { Ready: "ready", Stopped: "stopped", NotReady: "not-ready", Held: "held" } as const;
+type ReadyWait = (typeof ReadyWait)[keyof typeof ReadyWait];
+/** A wait's end, with why the apps aren't ready when they aren't. */
+type ReadyEnd = { wait: ReadyWait; reason?: string };
+const READY: ReadyEnd = { wait: ReadyWait.Ready };
+
+/**
+ * Waits until the game's apps are ready, as its plugins' `health` steps say, up to `READY_WAIT_MS`:
+ * the first reason a step gives for not being ready yet is said once in the chat (and on the
+ * status line). Unless they are ready, the chat has been told why, and the answer carries it for
+ * the agent.
+ */
+async function waitUntilReady(ctx: HarnessCtx, options: DelegatedOptions, handoff: Handoff): Promise<ReadyEnd> {
+  const scope: HookScope = { project: handoff.project, threadId: options.threadId };
+  const clock = { now: () => Date.now(), sleep };
+  const until = Date.now() + READY_WAIT_MS;
+  const first = await fireHooks(ctx, handoff.descriptor, HookEvent.Health, scope);
+  if (first.blocked) {
+    await sayInTurn(ctx, options.turnId, first.blocked.reason);
+    return { wait: ReadyWait.NotReady, reason: first.blocked.reason };
+  }
+  if (!first.pending) return READY;
+  const notReady = pendingLine(first.pending);
+  await sayInTurn(ctx, options.turnId, notReady);
+  ctx.setStatus?.(`waiting: ${notReady}`);
+  await clock.sleep(READY_POLL_MS);
+  const ready = await waitReady(ctx, handoff.descriptor, scope, clock, until);
+  if (ctx.cancelled) {
+    await sayGenexLine(ctx, options.turnId, GenexLine.StoppedWaiting);
+    return { wait: ReadyWait.Stopped };
+  }
+  if (ready.ok) return READY;
+  await sayInTurn(ctx, options.turnId, ready.timedOut ? READY_WORDS.timedOut(ready.reason) : ready.reason);
+  return { wait: ready.held ? ReadyWait.Held : ReadyWait.NotReady, reason: ready.reason };
+}
+
+/**
+ * The turn's handoff for the game as it is now: its kind is decided, so the question card is no
+ * longer bridged; and its legs' prompt is Genex's line, so a new session they start is told the
+ * chat so far with the ask kept.
+ */
+async function withFactsNow(ctx: HarnessCtx, handoff: Handoff, game: Handoff["descriptor"]): Promise<Handoff> {
+  return { ...handoff, descriptor: game, scaffolded: false, questionCard: false, history: handoff.historyWithAsk };
+}
+
+/**
+ * The same session, told Genex's line `prompt` (its project's new kind), goes on as the chat's
+ * current turn (a message sent while it waited joins it, a switch too), recorded and reported like
+ * the turn's first leg, on the settings it ends on. A session that cannot be resumed starts afresh
+ * with the same line and the chat so far.
+ */
+async function goOnInSession(ctx: HarnessCtx, seat: Seat, turn: FinishedTurn, prompt: string): Promise<TurnOutcome> {
+  return (await legInSession(ctx, seat, turn, prompt)).outcome;
+}
+
+/** One more leg of the same session (`goOnInSession`): its outcome, and its session's answer when it gave one. */
+async function legInSession(
+  ctx: HarnessCtx,
+  seat: Seat,
+  turn: FinishedTurn,
+  prompt: string,
+): Promise<{ outcome: TurnOutcome; result?: DelegateResult }> {
+  const callId = await recordDelegateRequest(ctx, seat.options, seat.handoff);
+  const before = await contentStamps(ctx, seat.handoff.project);
+  const switches = turnSwitches(ctx, seat);
+  // A switch to another engine followed as the last leg ended: its session is not this engine's.
+  const resumes = seat.ran?.engine === undefined || seat.ran.engine === seat.options.engine;
+  let result: DelegateResult;
+  try {
+    result = await steeredCall(ctx, seat.options.steer, {
+      prompt,
+      resume: resumes ? (turn.result.sessionId ?? null) : null,
+      call: seatCall(ctx, seat),
+      from: MessageFrom.Genex,
+      ...(switches ? { switches } : {}),
+    });
+  } catch (err: any) {
+    return { outcome: await handleDelegateFailure(ctx, seat.options, seat.handoff.project, callId, err) };
+  }
+  const { options, handoff } = seat;
+  const { turnId, engine } = options;
+  await recordDelegateResult(ctx, turnId, callId, result);
+  await bookmarkSession(ctx, sessionOptions(seat), handoff.project, result);
+  if (result.stopReason === StopReason.Stopped) {
+    await sayGenexLine(ctx, turnId, GenexLine.Stopped);
+    return { outcome: { stopped: TurnStop.Aborted, round: 0, engine }, result };
+  }
+  // The leg that built in the new kind's app is the one most likely to leave its work there unsaved.
+  const saved = await turnCheckpoint(ctx, options, handoff);
+  const change = await folderChange(ctx, handoff.project, before);
+  if (change.any) ctx.notify("game.changed", { project: handoff.project });
+  const outcome = await finishTurn(ctx, options, handoff, `${callId}_intake`, result, change);
+  if (saved) await sayInTurn(ctx, turnId, saved);
+  return { outcome, result };
+}
+
+/** Stamps nobody took: every check that compares them runs. */
+const UNKNOWN_STAMPS: ContentStamps = Object.freeze({ all: null, source: null });
+
+/**
+ * The folder's two stamps from one walk: everything, and the game's sources without docs/ and
+ * Markdown. A host that predates `split` answers the full stamp as a string, which keeps the old
+ * behaviour: it stands for both.
+ */
+async function contentStamps(ctx: HarnessCtx, project: string): Promise<ContentStamps> {
+  const stamps = await ctx.call(HostMethod.GameContentStamp, { project, split: true }).catch(() => null);
+  if (stamps && typeof stamps === "object") return stamps;
+  return { all: stamps ?? null, source: stamps ?? null };
+}
+
+/** What a turn changed in its folder: anything at all, and the game's sources. Unknown is a change. */
+interface FolderChange {
+  any: boolean;
+  source: boolean;
+}
+
+/**
+ * Only game sources are worth loading in the preview: a research-and-plan turn on a fresh
+ * scaffold once earned a "black canvas" warning, and a failed build in the learning log, for an
+ * empty scene it never touched.
+ */
+async function folderChange(ctx: HarnessCtx, project: string, before: ContentStamps): Promise<FolderChange> {
+  const stamped = Boolean(before.all || before.source);
+  const after = stamped ? await contentStamps(ctx, project) : UNKNOWN_STAMPS;
+  const unchanged = Boolean(before.all) && before.all === after.all;
+  const sourceUnchanged = Boolean(before.source) && before.source === after.source;
+  return { any: !unchanged, source: !(unchanged || sourceUnchanged) };
+}
+
+/** The chat as the turn finds it, before any folder is chosen or made. */
+type ChatReading = Omit<
+  Handoff,
+  "project" | "descriptor" | "projectDir" | "scaffolded" | "questionCard" | "folderLabel" | "extraReads" | "startedAt"
+> & {
+  project: string | null;
+  games: GameProject[];
+};
+
+async function readChat(ctx: HarnessCtx, options: DelegatedOptions): Promise<ChatReading> {
+  const { threadId, engine } = options;
+  const [messages, events] = await Promise.all([
+    ctx.call(HostMethod.EventsMessages, { threadId }),
+    ctx.call(HostMethod.EventsList, { threadId }),
+  ]);
+  const ask =
+    options.text ??
+    [...messages]
+      .reverse()
+      .find((m) => m.role === "user")
+      ?.content?.trim() ??
+    "";
+  // This chat's contractor session, if any — follow-ups resume it instead of starting a new
+  // mind that only sees the last line ("keep going" with no idea what the game is). Only the
+  // chat's latest goes on: one another model answered after missed those turns (chat-continuity.ts).
+  const latest = lastContractorSession(events);
+  const prior = goesOn(latest, engine);
+  // A message sent while the chat was compacted carries the session the compaction ended.
+  const asked = endedByCompaction(events, options.resume) ? null : options.resume;
+  // Which workspace gets the brief: THIS chat's folder, never the preview and never "the
+  // newest game". Those two fallbacks were how a follow-up quietly wandered into a sibling.
+  const games = await ctx.call(HostMethod.GameList);
+  const project = options.newProject ? null : (resolveChatProject(options, games) ?? priorProject(latest, games));
+  const switchedHarness = switchesGameHarness(latest?.engine, engine);
+  const candidate = switchedHarness ? bookmarkedGameSession(events, engine, project) : asked || prior?.sessionId;
+  const resume = options.newProject || endedByCompaction(events, candidate) ? null : candidate || null;
+  // A prior real ask means this chat is mid-conversation, whatever happened to its session.
+  const hasPriorAsk = messages.some((m) => m.role === "user" && m.content?.trim() && m.content.trim() !== ask);
+  const handover = compactedSummary(events);
+  return {
+    ask,
+    launches: launches(options),
+    resume,
+    switchedHarness,
+    history: historyNotice(messages, ask, handover),
+    historyWithAsk: historyNotice(messages, null, handover),
+    hasPriorAsk,
+    project,
+    games,
+  };
+}
+
+/**
+ * Genex's word after a Loop the person started was held back before its first turn, which an older
+ * Genex sent (a message queued before this one may still carry it): it asks for the person's own
+ * Loop again, so it may launch one. No start is held back now: its lead reads what held it.
+ */
+const RETRIES_PERSONS_LOOP: MessageOrigin = "loop-held";
+
+/**
+ * Whether the chat's own session is handed the Loop's start: on the person's own words, never in a
+ * run's own turn and never on words Genex wrote itself (`from`: a command's result, the cover step,
+ * a plugin's words in the chat), except its word that asks for the person's held Loop again.
+ */
+function launches(options: DelegatedOptions): boolean {
+  if (options.runId) return false;
+  return !genexWroteIt(options) || options.asked?.origin === RETRIES_PERSONS_LOOP;
+}
+
+/** The folder the chat's last contractor session worked in, while it still exists. */
+function priorProject(prior: { project?: string } | null, games: readonly GameProject[]): string | null {
+  const project = prior?.project;
+  if (!project || !games.some((g) => g.name === project)) return null;
+  return project;
+}
+
+/** The folder the brief goes to: the chat's own, or a new one named from the ask. */
+async function placeHandoff(ctx: HarnessCtx, options: DelegatedOptions, chat: ChatReading): Promise<Handoff> {
+  const { games, ...reading } = chat;
+  const extraReads = Array.isArray(options.extraReads) ? options.extraReads : [];
+  if (chat.project) {
+    // The folder's own descriptor, not just its path: what it holds decides the turn's card, its
+    // checks and, when a turn changes it, Genex's line to the session.
+    const descriptor = games.find((g) => g.name === chat.project) ?? null;
+    const projectDir = descriptor?.dir ?? null;
+    return {
+      ...reading,
+      project: chat.project,
+      descriptor,
+      projectDir,
+      scaffolded: false,
+      questionCard: offersCard(options, kindPending(descriptor)),
+      folderLabel: folderLabelOf(projectDir, chat.project),
+      extraReads,
+      startedAt: Date.now(),
+    };
+  }
+  const base = nameFromAsk(chat.ask);
+  let name = base;
+  for (let n = 2; games.some((g) => g.name === name); n++) name = `${base}-${n}`;
+  // threadId rides along so an unbound "new game" chat becomes this project's chat.
+  const created = await ctx.call(HostMethod.GameScaffold, {
+    name,
+    title: chat.ask.slice(0, CLIP_GAME_TITLE) || name,
+    threadId: options.threadId,
+  });
+  const project = created.name as string;
+  return {
+    ...reading,
+    project,
+    descriptor: created,
+    projectDir: created.dir,
+    scaffolded: true,
+    // A game the studio just made has no kind yet.
+    questionCard: offersCard(options, true),
+    folderLabel: folderLabelOf(created.dir, project),
+    extraReads,
+    startedAt: Date.now(),
+  };
+}
+
+/**
+ * Whether the question card is bridged in: on a folder that still has no kind (`pending`), outside
+ * a run's own turn. That is where a new game's direction is still open, so the chat asks its few
+ * questions there (which engine, how the game should feel) before it designs or builds.
+ */
+const offersCard = (options: DelegatedOptions, pending: boolean): boolean => pending && !options.runId;
+
+/** "Claude Code (opus) · high effort": who the contractor is, as the handoff names it. */
+function effortLabel(options: DelegatedOptions): string {
+  const { engineLabel, model, effort } = options;
+  const modelBit = model && model !== "default" ? ` (${model})` : "";
+  const effortBit = effort ? ` · ${effort} effort` : "";
+  return `${engineLabel}${modelBit}${effortBit}`;
+}
+
+/** The handoff line the transcript records: who takes the ask, where, and how. */
+function handoffText(options: DelegatedOptions, handoff: Handoff): string {
+  const who = effortLabel(options);
+  const { project, folderLabel, resume } = handoff;
+  const where = `**${project}** (folder \`${folderLabel}\`)`;
+  if (resume) return `Resuming the contractor in ${where} — same chat, its context restored.`;
+  return [
+    buildOpening(handoff, where),
+    `${who} works alone and can't ask questions mid-build, so it builds from this chat. ${progressWords(handoff)}`,
+  ].join(" ");
+}
+
+/** How the build shows its progress: checkpoints in the web preview, or, for any other kind, its report alone. */
+function progressWords(handoff: Handoff): string {
+  if (!servedAsWeb(handoff.descriptor)) return "It reports back here when done.";
+  return "It shows checkpoints in the preview as it goes and reports back here when done.";
+}
+
+function buildOpening(handoff: Handoff, where: string): string {
+  if (handoff.scaffolded) return `Starting a new project ${where} for this brief.`;
+  const followUp = Boolean(handoff.resume) || handoff.hasPriorAsk;
+  if (followUp)
+    return `Handing this back to the contractor in ${where} — same chat, continuing from the code already there.`;
+  return `Handing this to the contractor in ${where} — it will continue from the code already there.`;
+}
+
+/**
+ * Preserve handoff identity for diagnostics; live status and the project header already
+ * explain the context. Host bookkeeping must not become an assistant chat bubble.
+ */
+async function recordHandoff(ctx: HarnessCtx, options: DelegatedOptions, handoff: Handoff): Promise<void> {
+  const { engine, model, turnId } = options;
+  await ctx.call(HostMethod.TurnAppend, {
+    turnId,
+    batch: [
+      {
+        type: EventKind.Custom,
+        event_type: RunEvent.ContractorHandoff,
+        payload: {
+          project: handoff.project,
+          engine,
+          model,
+          resumed: Boolean(handoff.resume),
+          text: handoffText(options, handoff),
+        },
+      },
+    ],
+  });
+}
+
+/** Log the delegation as a tool call, and say what the contractor is doing. Returns the call's id. */
+async function recordDelegateRequest(ctx: HarnessCtx, options: DelegatedOptions, handoff: Handoff): Promise<string> {
+  const { turnId, engine, engineLabel } = options;
+  const { project, resume } = handoff;
+  const callId = `dlg_${Date.now().toString(36)}`;
+  await ctx.call(HostMethod.TurnAppend, {
+    turnId,
+    batch: [
+      {
+        type: EventKind.ToolRequested,
+        tool_call_id: callId,
+        request: {
+          name: DELEGATE_TOOL,
+          arguments: { project, engine, brief: handoff.ask, ...(resume ? { resume } : {}) },
+        },
+      },
+    ],
+  });
+  ctx.notify("tool.started", { name: DELEGATE_TOOL, id: callId });
+  ctx.setStatus?.(`${engineLabel} building ${project}`);
+  return callId;
+}
+
+/**
+ * Hands and eyes for the chat's own session on a game Genex sees (`seenInWindow`): the capture tool
+ * and the computer tool over a pooled window of this folder. Its turns as a Loop's lead get the same
+ * window (director.ts `delegateTurn`).
+ */
+function senses(options: DelegatedOptions, handoff: Handoff): AnyRecord {
+  const { project, projectDir } = handoff;
+  if (!projectDir || !seenInWindow(handoff.descriptor)) return {};
+  return {
+    selfCapture: {
+      project,
+      root: projectDir,
+      ...(options.runId ? { runId: options.runId, facetId: "build", iteration: options.iteration ?? 0 } : {}),
+      label: options.runId ? "builder" : project,
+    },
+  };
+}
+
+/** A tool of the harness's own, as the session is handed it. */
+const bridged = (tool: HarnessTool) =>
+  ({ name: tool.name, description: tool.description, parameters: tool.parameters }) as StudioToolSpec;
+
+/** The question card, while the folder has no kind (`offersCard`). */
+function questionCard(handoff: Handoff): StudioToolSpec[] {
+  return handoff.questionCard ? [bridged(askUser)] : [];
+}
+
+/**
+ * What the session is handed beside its own tools: the Loop's start, the question card while the
+ * folder has no kind, and after a run it led, the run's controls and a paused run's resume.
+ */
+function sessionTools(options: DelegatedOptions, handoff: Handoff): AnyRecord {
+  const own = [...(handoff.launches ? [bridged(startAutopilot)] : []), ...questionCard(handoff)];
+  if (!options.afterLoopRun) return own.length ? { interviewTools: own } : {};
+  const grant = afterLoopRunGrant(options.afterLoopRun);
+  const interviewTools = [...own, ...(grant.interviewTools ?? [])];
+  return { runControls: grant.runControls, ...(interviewTools.length ? { interviewTools } : {}) };
+}
+
+/** The pictures the message itself carries. */
+function messageStills(options: DelegatedOptions): DelegateImage[] {
+  return options.stills ?? [];
+}
+
+/**
+ * One leg as the contractor is handed it: its prompt and who wrote it, Genex's context and notices,
+ * the session it resumes, its pictures.
+ */
+interface LegAsked {
+  prompt: string;
+  resume: string | null | undefined;
+  images: DelegateImage[];
+  from?: MessageFrom | undefined;
+  system: string;
+  notices: string[];
+}
+
+/** Hand the leg's prompt and its pictures to the contractor, resuming its session when there is one. */
+function delegate(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  handoff: Handoff,
+  { prompt, resume: resumeId, images, from, system, notices }: LegAsked,
+): Promise<DelegateResult> {
+  const { engine, threadId, model, effort } = options;
+  const { extraReads } = handoff;
+  return ctx.call(HostMethod.EngineDelegate, {
+    engine,
+    project: handoff.project,
+    threadId,
+    prompt,
+    ...(from ? { from } : {}),
+    system,
+    ...(notices.length ? { notices } : {}),
+    ...(model ? { model } : {}),
+    ...(effort ? { effort } : {}),
+    ...(options.preferences ? { preferences: options.preferences } : {}),
+    ...(resumeId ? { resume: resumeId } : {}),
+    ...(extraReads.length ? { extraReads } : {}),
+    ...senses(options, handoff),
+    ...(images.length ? { images } : {}),
+    // The Loop's start and the question card; after a run it led, the run's controls and what it may record.
+    ...sessionTools(options, handoff),
+    // This session is the chat's current turn: what the person sends meanwhile reaches it.
+    ...(options.steer ? { chatTurn: { messageId: options.steer.messageId } } : {}),
+    // The chat's own turn may run workers while its pool is open (workers/chat-workers.ts).
+    ...chatWorkersGrant(threadId, options.steer?.messageId),
+  });
+}
+
+/**
+ * Delegate the message, as its sender wrote it, as the chat's current turn (chat-steer.ts), so a
+ * message sent meanwhile reaches it; a session that cannot be resumed is started afresh with the same
+ * words and the chat so far. Each leg reads the seat as it is then: a message that changed how the
+ * turn runs moved it on.
+ */
+async function delegateResuming(ctx: HarnessCtx, seat: Seat): Promise<DelegateResult> {
+  const { options, handoff } = seat;
+  const switches = turnSwitches(ctx, seat);
+  return steeredCall(ctx, options.steer, {
+    prompt: handoff.ask,
+    resume: handoff.resume,
+    images: messageStills(options),
+    call: seatCall(ctx, seat),
+    ...(options.engine === "deepseek-harness" || options.engine === "codex"
+      ? {
+          onResumeLost: async (reason: "scope" | "missing") => {
+            const why =
+              reason === "scope"
+                ? "The previous session's account, runtime version or game folder could not be verified."
+                : "The provider could not reopen the saved session.";
+            const content = `${why} Starting a new session in this game with the chat history and the current files.`;
+            await ctx.call(HostMethod.TurnAppend, {
+              turnId: options.turnId,
+              batch: [
+                {
+                  type: EventKind.Messages,
+                  messages: [{ role: "assistant", content }],
+                },
+              ],
+            });
+            ctx.notify("chat.message", { role: "assistant", content });
+          },
+        }
+      : {}),
+    ...(switches ? { switches } : {}),
+    ...writtenBy(options),
+  });
+}
+
+/** Did Genex write the message this turn answers (the host's `from`: a chat report, a plugin's ask)? */
+function genexWroteIt(options: DelegatedOptions): boolean {
+  return (options.asked as AnyRecord | null | undefined)?.from === MessageFrom.Genex;
+}
+
+/** Who wrote the turn's prompt: a chat message's sender; a run's own turn sends a brief, from nobody. */
+function writtenBy(options: DelegatedOptions): { from?: MessageFrom } {
+  if (options.runId) return {};
+  return { from: genexWroteIt(options) ? MessageFrom.Genex : MessageFrom.Person };
+}
+
+/**
+ * A delegation that threw. A busy workspace and an expired sign-in are answers; a usage cap and
+ * a throttle are said plainly (a run's turn survives a throttle on the fallback engine).
+ * Anything a run's own engine-health policies must count is rethrown.
+ */
+async function handleDelegateFailure(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  project: string,
+  callId: string,
+  err: any,
+): Promise<TurnOutcome> {
+  const { turnId, engine, engineLabel } = options;
+  await ctx.call(HostMethod.TurnAppend, {
+    turnId,
+    batch: [
+      {
+        type: EventKind.ToolResult,
+        tool_call_id: callId,
+        result: { ok: false, content: err?.message ?? MESSAGE.delegationFailed },
+      },
+    ],
+  });
+  ctx.notify("tool.finished", { name: DELEGATE_TOOL, id: callId, ok: false });
+  // Only one contractor per project — a busy workspace is an answer, not a failure.
+  if (/already building/.test(err?.message ?? "")) {
+    await sayInTurn(ctx, turnId, MESSAGE.alreadyBuilding(err.message));
+    return { stopped: TurnStop.Done, round: 0, engine };
+  }
+  const fallbacks: string[] = err?.fallbacks ?? [];
+  const kind: string = err?.kind ?? EngineFailure.Other;
+  // Auth is a sign-in problem, not a failover: swapping in the local model hides the
+  // button the user needs. Rate limits still fall back so an unattended run survives a throttle.
+  if (kind === EngineFailure.Auth) return askToSignIn(ctx, turnId, engine, engineLabel, err?.message ?? "");
+  // A run's build turn answers to the run's own engine-health policies (throttle waits,
+  // usage_limit preservation) — rethrow anything it must count, and let only the fallback case
+  // through so a run survives a throttle.
+  if (options.runId && !canFallBack(kind, fallbacks)) throw err;
+  if (kind === EngineFailure.UsageLimit) {
+    await sayInTurn(ctx, turnId, MESSAGE.outOfUsage(engine, err?.message));
+    return { stopped: TurnStop.EngineLimited, round: 0, engine };
+  }
+  // A local session's model too big for this computer's free memory: a resend meets the same wall.
+  if (kind === EngineFailure.OutOfMemory) {
+    await sayGenexLine(ctx, turnId, GenexLine.ModelOutOfMemory);
+    return { stopped: TurnStop.EngineLimited, round: 0, engine };
+  }
+  if (!canFallBack(kind, fallbacks)) throw err;
+  return fallBackOrStop(ctx, options, project, fallbacks[0], kind, err?.message);
+}
+
+/** The sign-in the engine needs, where the user can act on it. */
+async function askToSignIn(
+  ctx: HarnessCtx,
+  turnId: string,
+  engine: string,
+  engineLabel: string,
+  detail: string,
+): Promise<TurnOutcome> {
+  const content = MESSAGE.signIn(engineLabel);
+  await ctx.call(HostMethod.TurnAppend, {
+    turnId,
+    batch: [
+      { type: EventKind.Custom, event_type: RunEvent.NeedsSignin, payload: { engine, message: detail } },
+      { type: EventKind.Messages, messages: [{ role: "assistant", content }] },
+    ],
+  });
+  ctx.notify("chat.message", { role: "assistant", content });
+  ctx.notify("engine.auth", { engine, message: detail });
+  return { stopped: TurnStop.NeedsSignin, round: 0, engine };
+}
+
+/**
+ * A throttle with a fallback engine named. A run's build turn survives on the fallback — but out
+ * loud; a chat's own turn says so and leaves the choice to the user, since a fallback engine could
+ * not give its reply (its tools, its session).
+ */
+async function fallBackOrStop(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  project: string,
+  next: string,
+  kind: string,
+  detail: string | undefined,
+): Promise<TurnOutcome> {
+  const { turnId, engine } = options;
+  if (!options.runId) {
+    await sayInTurn(ctx, turnId, MESSAGE.notSwitched(engine, kind, detail));
+    return { stopped: TurnStop.EngineLimited, round: 0, engine };
+  }
+  await ctx.call(HostMethod.TurnAppend, {
+    turnId,
+    batch: [
+      {
+        type: EventKind.Custom,
+        event_type: RunEvent.EngineFallback,
+        payload: { from: engine, to: next, kind, message: detail ?? "" },
+      },
+    ],
+  });
+  const said = options.runId ? MESSAGE.continuingOn : MESSAGE.continuingChatOn;
+  await sayInTurn(ctx, turnId, said(engine, kind, detail, next));
+  ctx.notify("engine.fallback", { from: engine, to: next, kind });
+  // The folder this turn resolved (or scaffolded) is the chat's: the fallback works in it, and a
+  // launch it records is stamped with it, exactly like a delegated launch.
+  const outcome = await runToolLoop(ctx, { ...options, project, newProject: false, engine: next, model: undefined });
+  return withChatProject(outcome, project);
+}
+
+/** The delegation's answer, as the tool call's result. */
+async function recordDelegateResult(
+  ctx: HarnessCtx,
+  turnId: string,
+  callId: string,
+  result: DelegateResult,
+): Promise<void> {
+  const content = result.ok
+    ? `Contractor finished in ${result.turns} turns: ${result.summary}`
+    : `Contractor stopped after ${result.turns} turns (${result.stopReason ?? StopReason.Error})${result.errorText ? `: ${result.errorText}` : ""}`;
+  await ctx.call(HostMethod.TurnAppend, {
+    turnId,
+    batch: [{ type: EventKind.ToolResult, tool_call_id: callId, result: { ok: result.ok, content } }],
+  });
+  ctx.notify("tool.finished", { name: DELEGATE_TOOL, id: callId, ok: result.ok });
+}
+
+/**
+ * The chat IS the contractor session. Bookmark the id on every result that has one — not
+ * only on a stop — so the next message in this chat resumes instead of starting over. The model
+ * it was opened on rides along: a run this chat launches leads from this session only on the
+ * same engine and model (director/lead-session.ts).
+ */
+async function bookmarkSession(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  project: string,
+  result: DelegateResult,
+): Promise<void> {
+  if (!result.sessionId) return;
+  const { turnId, engine } = options;
+  const { sessionId } = result;
+  await ctx.call(HostMethod.TurnAppend, {
+    turnId,
+    batch: [
+      {
+        type: EventKind.Custom,
+        event_type: RunEvent.ContractorSession,
+        payload: { project, engine, sessionId },
+      },
+      ...(result.ok
+        ? []
+        : [
+            {
+              type: EventKind.Custom,
+              event_type: RunEvent.DelegationIncomplete,
+              payload: {
+                project,
+                engine,
+                sessionId,
+                stopReason: result.stopReason ?? StopReason.Error,
+                model: result.model ?? null,
+                requestedModel: result.requestedModel ?? null,
+                cliVersion: result.cliVersion ?? null,
+                cliPath: result.cliPath ?? null,
+                usage: result.usage ?? null,
+                billing: result.billing ?? null,
+              },
+            },
+          ]),
+    ],
+  });
+}
+
+/** The session asked: code it changed first is checked like any chat build's, then the question is recorded. */
+async function askInChat(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  handoff: Handoff,
+  result: DelegateResult,
+  args: AnyRecord,
+  change: FolderChange,
+): Promise<TurnOutcome> {
+  const { turnId, engine } = options;
+  const check = await previewOfTurn(ctx, options, handoff, result, change);
+  const said = [result.summary?.trim(), check.health].filter(Boolean).join("\n\n");
+  if (said) await sayInTurn(ctx, turnId, said);
+  await recordInterviewQuestion({ ...ctx, ...options, turnId } as ToolCtx, args);
+  return { stopped: TurnStop.Done, round: 0, engine };
+}
+
+/**
+ * After its run the session asked for the paused build again: its reply is said, and the resume goes
+ * back to the chat in `details`, which does it once the turn has ended (after-loop-run.ts
+ * `resumeAfterReply`) — the run's lead is this same session. No preview pass: the reply edits nothing.
+ */
+async function handBack(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  result: DelegateResult,
+  details: AnyRecord,
+): Promise<TurnOutcome> {
+  const { turnId, engine } = options;
+  const summary = result.summary?.trim();
+  if (summary) await sayInTurn(ctx, turnId, summary);
+  // The session was told the build goes on when its reply ends, and it does: the ending is said.
+  if (!result.ok) await sayInTurn(ctx, turnId, MESSAGE.resumedAnyway(endingOf(result)));
+  return { stopped: TurnStop.Done, round: 0, engine, details };
+}
+
+/** How a session that did not end well ended, for the chat: its stop reason, and what it said. */
+function endingOf(result: DelegateResult): string {
+  return `${result.stopReason ?? StopReason.Error}${result.errorText ? `: ${result.errorText}` : ""}`;
+}
+
+/**
+ * The session recorded a launch: its reply is said, then the launch runs. No preview pass here;
+ * the build looks at its own starting point. A session that ended badly AFTER recording the
+ * launch — a deadline, a late notice from the engine — still launches: the studio told it "the
+ * build starts when your reply ends", and it keeps that word rather than asking the user to say
+ * "start" to a session that believes it already did.
+ */
+async function launchFromChat(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  handoff: Handoff,
+  intakeId: string,
+  result: DelegateResult,
+  args: AnyRecord | undefined,
+): Promise<TurnOutcome> {
+  const { turnId } = options;
+  const summary = result.summary?.trim();
+  if (summary) await sayInTurn(ctx, turnId, summary);
+  if (!result.ok) await sayInTurn(ctx, turnId, MESSAGE.launchedAnyway(endingOf(result)));
+  return executeLaunch(ctx, options, handoff.project, intakeId, args ?? {});
+}
+
+/** Execute the launch the chat recorded, logged as its own tool call. */
+async function executeLaunch(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  project: string,
+  intakeId: string,
+  args: AnyRecord,
+): Promise<TurnOutcome> {
+  const { turnId, engine, model } = options;
+  await ctx.call(HostMethod.TurnAppend, {
+    turnId,
+    batch: [
+      {
+        type: EventKind.ToolRequested,
+        tool_call_id: intakeId,
+        request: { name: startAutopilot.name, arguments: args },
+      },
+    ],
+  });
+  // The launch reads the engine, model, roles and pictures of the message off its ctx; it answers a record.
+  const toolResult = (await startAutopilot.execute(args, {
+    engine,
+    model,
+    ...(options.roles ? { roles: options.roles } : {}),
+    ...(options.stills ? { stills: options.stills } : {}),
+  } as ToolCtx)) as ToolOutcome;
+  const content = toolResult.content ?? "";
+  await ctx.call(HostMethod.TurnAppend, {
+    turnId,
+    batch: [
+      {
+        type: EventKind.ToolResult,
+        tool_call_id: intakeId,
+        result: { ok: toolResult.ok === true, content },
+      },
+    ],
+  });
+  await sayInTurn(ctx, turnId, content);
+  const run = toolResult.stopTurn === TurnStop.LaunchRun ? toolResult.details?.run : null;
+  if (!run) return { stopped: TurnStop.Done, round: 0, engine };
+  return withChatProject({ stopped: TurnStop.LaunchRun, round: 0, engine, details: toolResult.details }, project);
+}
+
+/**
+ * The folder is the chat's, not the session's. This turn resolved (or scaffolded) it before the
+ * session said a word, so a launch is stamped with it — the run the interviewer's own slug
+ * won, a second empty folder appeared beside the chat and the run built in it while the user
+ * typed into the first.
+ */
+function withChatProject(outcome: TurnOutcome, project: string): TurnOutcome {
+  const run = outcome.stopped === TurnStop.LaunchRun ? outcome.details?.run : null;
+  if (!run || !project) return outcome;
+  return { ...outcome, details: { ...outcome.details, run: { ...run, project } } };
+}
+
+/** What the preview showed of a finished build. */
+interface PreviewCheck {
+  health: string | null;
+  consoleErrors: number;
+  observation: BuildObservation | null;
+  /** What `preview.ready` answered, and when; null when the preview could not be asked. */
+  ready: ReadyResult | null;
+  readyAt: number | null;
+}
+
+/** A turn that changed no game source is not looked at. */
+const NOTHING_SEEN: PreviewCheck = Object.freeze({
+  health: null,
+  consoleErrors: 0,
+  observation: null,
+  ready: null,
+  readyAt: null,
+});
+
+/**
+ * What the preview showed of a finished turn: it is looked at when it changed the game's sources
+ * and the game is a web page as the turn ends. A game that is no web page (linked to Unreal, or a
+ * folder with no web game in it) has nothing for the preview to show: a black canvas would tell
+ * the user to fix a screen that was never there and record a failed build, so it gets no
+ * health pass and no `build_observation`.
+ */
+async function previewOfTurn(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  handoff: Handoff,
+  result: DelegateResult,
+  change: FolderChange,
+): Promise<PreviewCheck> {
+  if (!change.source) return NOTHING_SEEN;
+  if (!(await webGameAtTurnEnd(ctx, handoff))) return NOTHING_SEEN;
+  return lookAtBuild(ctx, options, handoff, result);
+}
+
+/**
+ * The game as the host lists it when the turn ends: the turn itself may have linked it to Unreal
+ * (a turn whose session called `unreal__new-game` made the Unreal project) or changed what its
+ * folder holds. A host that cannot answer, or no longer lists the game, leaves the descriptor the
+ * turn started with.
+ */
+async function gameAtTurnEnd(ctx: HarnessCtx, handoff: Handoff): Promise<Handoff["descriptor"]> {
+  const games = await ctx.call(HostMethod.GameList).catch(() => null);
+  const game = Array.isArray(games) ? games.find((g) => g.name === handoff.project) : undefined;
+  return game ?? handoff.descriptor;
+}
+
+/** Whether the game is a web page as the turn ends (`gameAtTurnEnd`, `holdsWebGame`). */
+async function webGameAtTurnEnd(ctx: HarnessCtx, handoff: Handoff): Promise<boolean> {
+  return holdsWebGame(await gameAtTurnEnd(ctx, handoff));
+}
+
+/**
+ * USE the studio's own senses: load the game and see whether it actually runs, instead of
+ * taking the contractor's word for it (the first build shipped with zero verification), and
+ * record what was seen.
+ */
+async function lookAtBuild(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  handoff: Handoff,
+  result: DelegateResult,
+): Promise<PreviewCheck> {
+  ctx.setStatus?.(`checking ${handoff.project} in the preview`);
+  const check = await checkPreview(ctx, handoff.project);
+  await recordBuildObservation(ctx, options.turnId, handoff, result, check);
+  if (check.readyAt !== null) {
+    const build = {
+      threadId: options.threadId,
+      project: handoff.project,
+      runId: options.runId,
+      startedAt: handoff.startedAt,
+    };
+    await recordFirstPreview(ctx, build, check.ready, check.readyAt);
+  }
+  return check;
+}
+
+/**
+ * A finished chat turn: if it changed the game's sources, look at it in the preview and record
+ * what was seen, then report back in the chat. A turn that wrote only docs/ or Markdown (a plan,
+ * research notes) and a read-only setup or status turn are not fed into the build accounting:
+ * the preview would show the unrelated blank starter or error state.
+ */
+async function reportBuild(
+  ctx: HarnessCtx,
+  options: DelegatedOptions,
+  handoff: Handoff,
+  result: DelegateResult,
+  change: FolderChange,
+): Promise<TurnOutcome> {
+  const { turnId, engine } = options;
+  const check = await previewOfTurn(ctx, options, handoff, result, change);
+  // Model, turns, time and cost stay in the recorded report above; chat replies carry no
+  // per-message model labels, and there is no Continue button: a message continues the work.
+  const content = [buildSummary(result), check.health].filter(Boolean).join("\n\n");
+  await ctx.call(HostMethod.TurnAppend, {
+    turnId,
+    batch: [
+      {
+        type: EventKind.Messages,
+        messages: [{ role: "assistant", content }],
+        usage: { ...(result.usage ?? {}), ...(result.model ? { model: String(result.model) } : {}), engine },
+        // The contractor's report, which the build record above repeats: readers count it once.
+        usage_source: MessageUsageSource.Delegation,
+      },
+    ],
+  });
+  ctx.notify("chat.message", { role: "assistant", content });
+  return { stopped: TurnStop.Done, round: 0, engine };
+}
+
+/**
+ * Load the game in the preview, wait for it to say it is up, and read its status, console and
+ * pixels. Headless: nothing seen.
+ */
+async function checkPreview(ctx: HarnessCtx, project: string): Promise<PreviewCheck> {
+  const check: PreviewCheck = { ...NOTHING_SEEN };
+  try {
+    const loadedAt = Date.now();
+    await ctx.call(HostMethod.PreviewLoad, { project });
+    check.ready = await awaitPreview(ctx);
+    check.readyAt = Date.now();
+    const status = await ctx.call(HostMethod.PreviewStatus);
+    const entries = await ctx.call(HostMethod.PreviewConsole, { sinceMs: loadedAt });
+    check.consoleErrors = entries.filter((entry) => entry.level === "error").length;
+    // A clean console can sit over a black screen — the pixel probe is the second witness.
+    check.observation = await ctx.call(HostMethod.PreviewObserve, {}).catch(() => null);
+    check.health = healthLine(status.loadError, check.observation, check.consoleErrors);
+  } catch {
+    /* headless */
+  }
+  return check;
+}
+
+/**
+ * Readiness is a fact the page reports, not a sleep: `preview.ready` answers as soon as the page
+ * is up (a page that reports nothing gets the same short grace the sleep gave). The person's own
+ * window is never clicked for a gesture. A studio that cannot answer gets the old settle.
+ */
+async function awaitPreview(ctx: HarnessCtx): Promise<ReadyResult | null> {
+  const ready = await ctx.call(HostMethod.PreviewReady, { gesture: false }).catch(() => null);
+  if (ready && typeof ready.ready === "boolean") return ready;
+  await sleep(PREVIEW_SETTLE_MS);
+  return null;
+}
+
+/** What a build's record keeps of the readiness answer. */
+function readyRecord(ready: ReadyResult | null) {
+  if (!ready) return null;
+  const { ms, pageMs, timedOut, via, phase, reason } = ready;
+  return { ready: ready.ready, ms, pageMs, timedOut, via, phase, reason };
+}
+
+function healthLine(
+  loadError: string | null | undefined,
+  observation: BuildObservation | null,
+  consoleErrors: number,
+): string {
+  if (loadError) return MESSAGE.loadFailed(loadError);
+  if (observation && !observation.ok) return MESSAGE.blackScreen(observation.reasons);
+  if (consoleErrors > 0) return MESSAGE.consoleErrors(consoleErrors);
+  return MESSAGE.loadsClean;
+}
+
+/**
+ * The turn's build is recorded as an observation. `ok` is the whole truth — the contractor's word
+ * AND what the screen showed — so a black build is not counted as a win.
+ */
+async function recordBuildObservation(
+  ctx: HarnessCtx,
+  turnId: string,
+  handoff: Handoff,
+  result: DelegateResult,
+  { consoleErrors, observation, ready }: PreviewCheck,
+): Promise<void> {
+  await ctx.call(HostMethod.TurnAppend, {
+    turnId,
+    batch: [
+      {
+        type: EventKind.Custom,
+        event_type: RunEvent.BuildObservation,
+        payload: {
+          project: handoff.project,
+          brief: clip(handoff.ask, CLIP_BRIEF),
+          ok: result.ok && observation?.ok !== false,
+          consoleErrors,
+          reason: observation?.reasons?.length ? observation.reasons.join("; ") : null,
+          observation: observation ? observationRecord(observation) : null,
+          summary: clip(result.summary, CLIP_BRIEF),
+          model: result.model ?? null,
+          requestedModel: result.requestedModel ?? null,
+          cliVersion: result.cliVersion ?? null,
+          cliPath: result.cliPath ?? null,
+          sessionId: result.sessionId ?? null,
+          cost_usd: result.usage?.cost_usd ?? null,
+          billing: result.billing ?? null,
+          stopReason: result.stopReason ?? (result.ok ? StopReason.Completed : StopReason.Error),
+          durationMs: result.durationMs ?? null,
+          turns: result.turns ?? null,
+          usage: result.usage ?? null,
+          ready: readyRecord(ready),
+        },
+      },
+    ],
+  });
+}
+
+function observationRecord(observation: BuildObservation) {
+  return {
+    ok: observation.ok,
+    reasons: observation.reasons,
+    pixels: observation.pixels,
+    frameBefore: observation.frameBefore,
+    frameAfter: observation.frameAfter,
+    frameAdvanced: observation.frameAdvanced,
+    running: observation.running,
+    fps: observation.fps,
+    studioMissing: observation.studioMissing,
+  };
+}
+
+/** What the chat is told of a finished build, before the preview's word on it. */
+function buildSummary(result: DelegateResult): string {
+  if (result.ok) return result.summary?.trim() || MESSAGE.done;
+  const pickUp = result.sessionId ? MESSAGE.pickUp : "";
+  if (result.stopReason === StopReason.Stopped) return `Stopped. Finished edits are kept in your game${pickUp}.`;
+  const said = result.summary?.trim() ? `\n\n${result.summary.trim()}` : "";
+  return `The build stopped early (${result.errorText ?? result.stopReason ?? StopReason.Error}). Its work so far is kept in your game${pickUp}.${said}`;
+}
