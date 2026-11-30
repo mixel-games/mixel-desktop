@@ -1,9 +1,9 @@
 <p align="center"><img src="src/renderer/media/mixel-mark.png" width="72" alt=""></p>
 <h1 align="center">Mixel Studio</h1>
 <p align="center"><strong>Build games with Codex or DeepSeek Harness. Play every change on your desktop.</strong></p>
-<p align="center"><strong><a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab24/Mixel-Studio-0.2.11-lab24-Windows-x64-Setup.exe">Download for Windows x64</a></strong> · <a href="https://github.com/mixel-games/mixel-desktop/releases/tag/v0.2.11-lab24">Release notes</a> · <a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab24/Mixel-Studio-0.2.11-lab24-SHA256SUMS.txt">SHA-256</a></p>
+<p align="center"><strong><a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab25/Mixel-Studio-0.2.11-lab25-Windows-x64-Setup.exe">Download for Windows x64</a></strong> · <a href="https://github.com/mixel-games/mixel-desktop/releases/tag/v0.2.11-lab25">Release notes</a> · <a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab25/Mixel-Studio-0.2.11-lab25-SHA256SUMS.txt">SHA-256</a></p>
 <p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="The Mixel mascot races along a glowing track through a desert canyon, a toy city, and ink-wash mountains."></a></p>
-<p align="center">0.2.11-lab24 · Unsigned Windows preview · <a href="LICENSE">MIT license</a></p>
+<p align="center">0.2.11-lab25 · Unsigned Windows preview · <a href="LICENSE">MIT license</a></p>
 <p align="center">
   <a href="#showcase">Showcase</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -100,7 +100,7 @@ A good first request gives the agent one rule to change, one constraint to keep,
 
 ## Agents
 
-Open **Plugins → Skills → Studio** to search the official Mixel Skills. Preview lab24 includes eight Mixel guides and 79 specialist guides covering disciplines, engines, platforms and tooling. Codex and DeepSeek Harness receive the path to the offline router when working on your game. Project-specific instructions and skills stay in your game folder. The [developer guide](https://mixel.games/en/developers#skills) has the same library for other agents and older Studio releases.
+Open **Plugins → Skills → Studio** to search the official Mixel Skills. Preview lab25 includes eight Mixel guides and 79 specialist guides covering disciplines, engines, platforms and tooling. Codex and DeepSeek Harness receive the path to the offline router when working on your game. Project-specific instructions and skills stay in your game folder. The [developer guide](https://mixel.games/en/developers#skills) has the same library for other agents and older Studio releases.
 
 | Agent | Connect | Use in a project |
 | --- | --- | --- |
@@ -130,7 +130,7 @@ For a model import, put the GLB in `assets/` or `public/assets/` and inspect it 
 
 - **Local iteration.** Playtest your project in **Live** first. For a standalone web build, keep the entry page and its relative asset paths together.
 - **Web upload.** Use the browser upload or the CLI workflow in [Mixel for developers](https://mixel.games/developers). The workflow goes from an upload to a private playable preview, followed by a submission for public review.
-- **Optional desktop Publisher.** The separately supplied Publisher can prepare a private candidate for an eligible web project.
+- **Optional desktop Publisher.** The Windows preview includes the reviewed Publisher package. You can enable it to prepare a private candidate for an eligible web project.
 
 ## Development
 
