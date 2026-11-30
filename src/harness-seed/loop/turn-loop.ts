@@ -71,6 +71,8 @@ export { lastContractorSession, resolveChatProject, nameFromAsk, resolveContextW
 /** Run one chat turn on the runner its engine calls for. */
 export async function runTurn(ctx: HarnessCtx, options: TurnOptions): Promise<TurnOutcome> {
   const engine = options.engine ?? EngineId.Ollama;
+  if (engine === EngineId.Mixel && !options.studioThread)
+    return runDelegatedTurn(ctx, { ...options, engine, engineLabel: "Mixel" });
   const described = await ctx.call(HostMethod.EngineDescribe);
   const contextWindowOf = (model: string | undefined) => resolveContextWindow(described, engine, model);
   if (options.studioThread)

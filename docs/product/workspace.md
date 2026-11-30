@@ -36,6 +36,8 @@ administrator prompt, two with Secondary Logon off).
 
 ## Main actions
 
+- Home offers the selected harness's permission menu before a game exists. The new chat applies
+  that choice before sending the first message. Changing harnesses clears the pending choice.
 - **Home's first message** starts a game the model names, where the chip says
   ([its kind](projects-engines.md)). Duplicates never overwrite; a greeting stays **Untitled game** until an idea. **New game**, Games **+** and Command-N open home.
 - **Settings → Games** moves new games to an empty folder (default `~/AI Games`);

@@ -37,7 +37,7 @@ import {
   questionStepOf,
 } from "../shared/custom-events.ts";
 import { isHandoffNarration } from "../shared/chat-presentation.ts";
-import { isHostRunTool } from "../shared/chat-run.ts";
+import { DELEGATE_TOOL, isHostRunTool } from "../shared/chat-run.ts";
 import { SessionActivityRole } from "../shared/chat-activity.ts";
 import type { EventData, Message } from "../shared/event-log.ts";
 import { EventKind } from "../shared/event-log.ts";
@@ -893,7 +893,12 @@ function readMessages(chat: ChatDraft, eventId: string, data: Extract<EventData,
       chat.entries.push(bubble);
       placeTagCard(chat, chat.tagged.queueIds.get(eventId), bubble);
     } else if (message.role === "assistant") {
-      readReply(chat, messageId, message, { model: data.usage?.model, line: data.genex_line });
+      // Older Mixel builds appended an internal receipt to their own report.
+      // Limit the display cleanup to that producer and its exact ledger format.
+      const content = data.usage?.engine === EngineId.Mixel && data.usage_source === "delegation"
+        ? message.content.replace(/\n本次 \d+ 积分，余额 \d+ 积分。账单 au_[0-9a-f]{32}$/, "")
+        : message.content;
+      readReply(chat, messageId, { ...message, content }, { model: data.usage?.model, line: data.genex_line });
     } else if (message.role === "system") {
       chat.entries.push(systemMessage(messageId, message.content));
     }
@@ -998,7 +1003,10 @@ function requestTool(
   data: Extract<EventData, { type: "tool_requested" }>,
 ): void {
   // A plugin's or connector's call the host records itself: that record is its row.
-  if (chat.hostedTools.has(pluginToolKey(data.request.name))) {
+  const args = data.request.arguments;
+  const mixelHandoff = data.request.name === DELEGATE_TOOL && args !== null && typeof args === "object"
+    && Reflect.get(args, "engine") === EngineId.Mixel;
+  if (mixelHandoff || chat.hostedTools.has(pluginToolKey(data.request.name))) {
     chat.hostedCalls.add(data.tool_call_id);
     return;
   }

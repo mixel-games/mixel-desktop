@@ -4,8 +4,9 @@
  * carry the app's logs without an unrelated chat. Main posts the report anonymously to
  * genex.games (`main/feedback.ts`); a failure keeps the words to try again.
  */
-import { type JSX, type KeyboardEvent, useId, useRef, useState } from "react";
-import { FEEDBACK_TEXT_MAX_CHARS } from "../../shared/feedback.ts";
+import { type JSX, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { FEEDBACK_TEXT_MAX_CHARS, MIXEL_SUPPORT_EMAIL, MIXEL_SUPPORT_MAILTO, supportMailDraft } from "../../shared/feedback.ts";
+import identity from "../../shared/product-identity.json" with { type: "json" };
 import type { FeedbackAbout } from "../feedback-about.ts";
 import { Button } from "../ui/Button.tsx";
 import { DialogSurface } from "../ui/dialog.tsx";
@@ -57,12 +58,38 @@ export function FeedbackDialog({
   const [attachChat, setAttachChat] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [mailFailed, setMailFailed] = useState(false);
+  const [copiedDraft, setCopiedDraft] = useState(false);
+  const [direct, setDirect] = useState<boolean | null>(identity.genexWorkspaceEnabled ? true : null);
+  useEffect(() => {
+    if (identity.genexWorkspaceEnabled) return;
+    let open = true;
+    void window.studio.feedbackAvailable().then(
+      available => { if (open) setDirect(available === true); },
+      () => { if (open) setDirect(false); },
+    );
+    return () => { open = false; };
+  }, []);
+  const openEmail = async () => {
+    setMailFailed(false);
+    setCopiedDraft(false);
+    const url = supportMailDraft(text);
+    if (url === MIXEL_SUPPORT_MAILTO) {
+      await navigator.clipboard.writeText(text);
+      setCopiedDraft(true);
+    }
+    await window.studio.openUrl(url);
+  };
   const field = useRef<HTMLTextAreaElement>(null);
-  const canSend = text.trim().length > 0 && !busy;
+  const canSend = text.trim().length > 0 && !busy && direct !== null;
   const send = (): void => {
     if (!canSend) return;
     setBusy(true);
     setFailed(false);
+    if (!direct) {
+      void openEmail().catch(() => setMailFailed(true)).finally(() => setBusy(false));
+      return;
+    }
     void window.studio
       .sendFeedback({ text, screen: about.screen, appLogs, chatId: attachChat ? (about.chat?.id ?? null) : null })
       .then(() => {
@@ -99,7 +126,7 @@ export function FeedbackDialog({
         }}
         className="game-text-input field-sizing-content max-h-72 min-h-32 resize-none"
       />
-      <div className="flex flex-col gap-3">
+      {direct && <div className="flex flex-col gap-3">
         <AttachSwitch
           data-feedback-app-logs
           label={FEEDBACK_WORDS.appLogs}
@@ -118,11 +145,21 @@ export function FeedbackDialog({
             onChange={setAttachChat}
           />
         )}
-      </div>
+      </div>}
       {failed && (
         <p role="alert" className="text-xs text-red">
           {FEEDBACK_WORDS.failed}
         </p>
+      )}
+      {!identity.genexWorkspaceEnabled && (
+        <div className="text-sm text-ink-2">
+          {direct ? <button type="button" className="underline" onClick={() => {
+            void openEmail().catch(() => setMailFailed(true));
+          }}>{t("Email support")} · {MIXEL_SUPPORT_EMAIL}</button> :
+            <span>{t("Email support")} · {MIXEL_SUPPORT_EMAIL}</span>}
+          {mailFailed && <p role="status">{t("Copy the address into your email app.")}</p>}
+          {copiedDraft && <p role="status">{t("Feedback copied. Paste it into your email.")}</p>}
+        </div>
       )}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" disabled={busy} onClick={onDismiss}>
@@ -135,7 +172,7 @@ export function FeedbackDialog({
           aria-keyshortcuts="Meta+Enter Control+Enter"
           onClick={send}
         >
-          {busy ? FEEDBACK_WORDS.sending : FEEDBACK_WORDS.send}
+          {direct === null ? t("Checking…") : !direct ? t("Email support") : busy ? FEEDBACK_WORDS.sending : FEEDBACK_WORDS.send}
         </Button>
       </div>
     </DialogSurface>

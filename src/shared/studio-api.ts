@@ -30,6 +30,8 @@ import type {
   PresenceVisibility,
 } from "./play-people.ts";
 import type { GenexAccountView } from "./genex-account.ts";
+import type { MixelWorkshopState } from "./mixel-workshop.ts";
+import type { MixelCatalog, MixelQuery, MixelViewRequest } from "./mixel-library.ts";
 import type { PlayBarHold } from "./play-bar.ts";
 import type { PurchaseAnswer } from "./play-purchase.ts";
 import type { PlayComment, PlayCommentsPage } from "./play-comments.ts";
@@ -495,7 +497,7 @@ export interface StudioApi {
   games(): Promise<GameProject[]>;
   /** A new game in a fresh folder of its own: in the games folder, or inside `parent` when the user chose one. */
   /** `provisional`: the title waits for the game's first idea (`GameName.provisional`). */
-  createGame(title: string, options?: { parent?: string; provisional?: boolean }): Promise<GameProject>;
+  createGame(title: string, options?: { parent?: string; provisional?: boolean; mixelTemplate?: import("./mixel-templates.ts").MixelTemplateId }): Promise<GameProject>;
   /** A name for a game started from its first request, by the model picked for it; never fails for want of a model. */
   nameGame(request: GameNameRequest): Promise<GameName>;
   /** A live background for home from a description, by the model picked on home (`core/backdrop-generation.ts`). */
@@ -536,7 +538,9 @@ export interface StudioApi {
   }): Promise<StudioSettingsView>;
   /** Settings → Copy diagnostics: versions, provider status and the recent log, already redacted. */
   diagnostics(): Promise<string>;
-  /** Send feedback (the sidebar's bug button): posts the report to genex.games; throws when it was not taken. */
+  /** Whether this account can submit directly to this build's support service. */
+  feedbackAvailable(): Promise<boolean>;
+  /** Send the sidebar's report to the product's support service. */
   sendFeedback(draft: import("./feedback.ts").FeedbackDraft): Promise<void>;
   /** Settings → Licenses: Genex's MIT license and the third-party notices this build ships. */
   licenses(): Promise<import("./licenses.ts").LicenseTexts>;
@@ -832,6 +836,15 @@ export interface StudioApi {
   itemsLocalSettle(project: string, force: boolean): Promise<LocalItemsView>;
   /** The app's Genex account: signed out, signing in, signed in, or a sign-in genex.games ended. Never asks the network. */
   genexAccount(): Promise<GenexAccountView>;
+  signInMixelAccount(): Promise<MixelWorkshopState>;
+  readMixelAccount(): Promise<MixelWorkshopState>;
+  readMixelMembership(owner: string): Promise<"free" | "basic" | "pro" | "ultra" | null>;
+  readMixelFriends(owner: string): Promise<import("./mixel-friends.ts").FriendList>;
+  mixelCatalog(query: MixelQuery): Promise<MixelCatalog>;
+  showMixelSurface(request: MixelViewRequest | null): Promise<void>;
+  signOutMixelAccount(): Promise<MixelWorkshopState>;
+  pollMixelAccountSignIn(): Promise<MixelWorkshopState>;
+  cancelMixelAccountSignIn(): Promise<void>;
   /** Sign in to Genex in the browser (again, after a sign-in ended); the account as it is after. */
   genexSignIn(): Promise<GenexAccountView>;
   /** Stop a sign-in waiting in the browser; the account as it is after. */

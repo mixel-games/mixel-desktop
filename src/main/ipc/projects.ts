@@ -5,6 +5,7 @@ import { tagGenexLink } from "../../plugins/genex/http.ts";
 import { browserMayOpen } from "../play/origins.ts";
 import { containedReal } from "../../substrate/paths.ts";
 import { ChatFileOpen } from "../../shared/chat-files.ts";
+import { isSupportMailDraft } from "../../shared/feedback.ts";
 import { CodedError } from "../../shared/errors.ts";
 import { WorkspaceRefusal } from "../../shared/game-library.ts";
 import { isGenexRef } from "../../shared/genex-ref.ts";
@@ -38,6 +39,10 @@ export function registerProjectsIpc(
   { core, window: currentWindow, gamesRootLabel, web }: ProjectsIpcDeps,
 ): void {
   handle("studio:open-url", async (payload) => {
+    if (isSupportMailDraft(payload.url)) {
+      await shell.openExternal(payload.url);
+      return true;
+    }
     if (!browserMayOpen(String(payload.url ?? ""), web)) throw new Error(MESSAGE.httpsOnly);
     // Every renderer link lands here; a genex.games page goes tagged `s=desktop`.
     await shell.openExternal(tagGenexLink(payload.url));

@@ -790,6 +790,13 @@ export class ChatPermissionService {
     return this.#modeOf(threadId, await this.#threadMeta(threadId));
   }
 
+  async assertMixelEdit(project: string, threadId: string, writable = true): Promise<void> {
+    const meta = await this.#threadMeta(threadId);
+    if (!isOpenGameChat(meta,project)) throw new Error("请从当前工程的聊天窗口使用 Mixel。");
+    const mode = await this.#modeOf(threadId,meta);
+    if (writable && (mode === PermissionMode.Plan || mode === PermissionMode.ReadOnly)) throw new Error("当前是只读或规划模式。要操作工程，请切换到工程内修改。");
+  }
+
   /** A chat keeps the mode it first ran in; one that never chose is stamped with the default now. */
   async #modeOf(threadId: string, meta: PermissionMeta, engine?: string): Promise<PermissionMode> {
     if (engine && isStudioHarness(meta?.permissionEngine))

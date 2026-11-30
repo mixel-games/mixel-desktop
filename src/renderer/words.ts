@@ -1840,8 +1840,8 @@ export function computerControlDetail(platform: string): string {
 /** What computer control never touches on `platform`, under a computer-control card's Details. */
 export function computerNeverWords(platform: string): string {
   if (platform === StudioPlatform.Windows)
-    return t("It never uses password managers, Windows Settings, password prompts or Genex.");
-  return t("It never uses password managers, System Settings, password prompts or Genex.");
+    return t("It never uses password managers, Windows Settings, password prompts or Mixel Studio.");
+  return t("It never uses password managers, System Settings, password prompts or Mixel Studio.");
 }
 
 export function resumedWords(parts: number): string {
@@ -2196,7 +2196,7 @@ export const TRANSCRIPT_WORDS = {
     t("{game} now builds in {engine} · {project}", { game: game ?? t("This game"), engine, project }),
   /** A link whose plugin also set the project up for Genex: the same one line, the set-up first. */
   engineSetUpAndLinked: (game: string | undefined, engine: string, project: string) =>
-    t("Set up {project} for Genex · {game} now builds in {engine}", { project, game: game ?? t("This game"), engine }),
+    t("Set up {project} for Mixel Studio · {game} now builds in {engine}", { project, game: game ?? t("This game"), engine }),
   /** What Undo did: where the game builds now, and the project whose set-up it also took back. */
   engineUndone: (
     game: string | undefined,
@@ -2206,12 +2206,12 @@ export const TRANSCRIPT_WORDS = {
     const name = game ?? t("This game");
     if (setUp.undone)
       return restored
-        ? t("Undone. {game} builds in {engine} again, and {project} is no longer set up for Genex.", {
+        ? t("Undone. {game} builds in {engine} again, and {project} is no longer set up for Mixel Studio.", {
             game: name,
             engine: restored,
             project: setUp.undone,
           })
-        : t("Undone. {game} is a web game again, and {project} is no longer set up for Genex.", {
+        : t("Undone. {game} is a web game again, and {project} is no longer set up for Mixel Studio.", {
             game: name,
             project: setUp.undone,
           });
@@ -2219,7 +2219,7 @@ export const TRANSCRIPT_WORDS = {
       ? t("Undone. {game} builds in {engine} again.", { game: name, engine: restored })
       : t("Undone. {game} is a web game again.", { game: name });
     return setUp.kept
-      ? `${now} ${t("{project} stays set up for Genex: another game uses it.", { project: setUp.kept })}`
+      ? `${now} ${t("{project} stays set up for Mixel Studio: another game uses it.", { project: setUp.kept })}`
       : now;
   },
   engineUndo: t("Undo"),
@@ -2287,13 +2287,13 @@ function jobMinutes(minutes: number, short: string): string {
 const STOPPED_WORDS = {
   [JobStopper.Agent]: t("stopped"),
   [JobStopper.Person]: t("stopped"),
-  [JobStopper.Quit]: t("stopped when Genex closed"),
+  [JobStopper.Quit]: t("stopped when Mixel Studio closed"),
   [JobStopper.ScopeEnded]: t("stopped when its work ended"),
 } as const satisfies Record<JobStopper, string>;
 
 /**
  * Where a job is, after its title: "4 min" while it runs, "finished · 4 min", "failed · 4 min",
- * "stopped", "stopped at its time limit", "stopped when Genex closed", "stopped when its work ended";
+ * "stopped", "stopped at its time limit", "stopped when Mixel Studio closed", "stopped when its work ended";
  * "ended" for a state this version does not know.
  */
 export function jobStatusWords(
@@ -2601,7 +2601,7 @@ const PRIVACY_PANE_WORDS = {
 /** What the person must allow before Genex sees app windows, naming every missing pane. */
 export function appAccessMissing(missing: readonly AppLookAccessKind[]): string {
   const panes = formatList(missing.map((pane) => PRIVACY_PANE_WORDS[pane]));
-  return t("Genex can't see app windows yet: allow {panes} for Genex in System Settings.", { panes });
+  return t("Mixel Studio can't see app windows yet: allow {panes} for Mixel Studio in System Settings.", { panes });
 }
 
 /** Under an Ollama turn its context refused: what Raise context to 16K does. */
@@ -3222,7 +3222,7 @@ export const SETUP_SCRIPTS_WORDS = {
   notNow: t("Not now"),
   notNowDetail: t("The game stays as it is. You can run them later from here."),
   run: t("Run setup scripts"),
-  runDetail: t("They run in Genex’s sandbox and can’t change your other games."),
+  runDetail: t("They run in Mixel Studio’s sandbox and can’t change your other games."),
 } as const;
 
 // ── the Builds tab's progress line ────────────────────────────────────────────────────────
@@ -3766,7 +3766,7 @@ export const STORAGE_WORDS = {
 
 /** Settings → Storage's data folder (Windows): where Genex keeps its files, and moving them. */
 export const DATA_FOLDER_WORDS = {
-  title: t("Where Genex keeps its files"),
+  title: t("Where Mixel Studio keeps its files"),
   hint: t("Build copies, pictures, chats and sign-ins. Your games stay where they are."),
   change: t("Change…"),
   checking: t("Checking…"),
@@ -3784,18 +3784,18 @@ export const DATA_FOLDER_WORDS = {
 
 /** Why a picked folder can't hold Genex's files, or why a move didn't happen, by `DataFolderProblem`. */
 export const DATA_FOLDER_PROBLEM_WORDS = {
-  [DataFolderProblem.Unsupported]: t("Moving Genex’s files isn’t available here."),
+  [DataFolderProblem.Unsupported]: t("Moving Mixel Studio’s files isn’t available here."),
   [DataFolderProblem.Busy]: t("Stop your builds and replies first, then move."),
-  [DataFolderProblem.Same]: t("Genex already keeps its files there."),
-  [DataFolderProblem.Overlaps]: t("Pick a folder outside Genex’s files, your games and Genex’s install."),
+  [DataFolderProblem.Same]: t("Mixel Studio already keeps its files there."),
+  [DataFolderProblem.Overlaps]: t("Pick a folder outside Mixel Studio’s files, your games and Mixel Studio’s install."),
   [DataFolderProblem.Network]: t("Pick a folder on this computer, not on a network drive."),
   [DataFolderProblem.Removable]: t("Pick a drive inside this computer, not a USB stick."),
   [DataFolderProblem.FileSystem]: t("That drive can’t keep files private to you (FAT32 or exFAT). Pick an NTFS drive."),
   [DataFolderProblem.NotEmpty]: t("That folder already has files. Pick an empty one."),
   [DataFolderProblem.NoSpace]: t("There isn’t enough free space there."),
-  [DataFolderProblem.Unwritable]: t("Genex couldn’t make that folder private to you."),
+  [DataFolderProblem.Unwritable]: t("Mixel Studio couldn’t make that folder private to you."),
   [DataFolderProblem.InUse]: t("A file was in use. Close other programs and try again."),
-  [DataFolderProblem.Missing]: t("That folder was gone when Genex restarted."),
+  [DataFolderProblem.Missing]: t("That folder was gone when Mixel Studio restarted."),
   [DataFolderProblem.Failed]: t("Something went wrong. Try again."),
 } as const satisfies Record<DataFolderProblem, string>;
 /** Settings → Storage's games from Play (`panels/InstalledGamesSection.tsx`). */
@@ -4707,14 +4707,14 @@ export const SANDBOX_SETUP_WORDS = {
   /** Windows' first start, which sets the workspace up by itself behind one approval prompt. */
   windows: {
     settingUp: {
-      title: t("Setting up Genex"),
+      title: t("Setting up {product}", { product: productIdentity.productName }),
       line: t(
         "Windows will ask you to allow this once. If it asks for a password, an administrator of this PC can enter theirs. Agents work in their own protected space, away from your files.",
       ),
       step: t("Waiting for your OK"),
     },
     needsOk: {
-      title: t("Genex needs your OK to set up"),
+      title: t("{product} needs your OK to set up", { product: productIdentity.productName }),
       line: t(
         "Agents only run in a protected space that Windows has to allow once. If you aren’t an administrator of this PC, ask one to enter their password when Windows asks, then press Set up.",
       ),
@@ -4722,7 +4722,7 @@ export const SANDBOX_SETUP_WORDS = {
     },
     failed: {
       title: t("Setup didn’t finish"),
-      line: t("Windows wouldn’t start Genex’s protected space."),
+      line: t("Windows wouldn’t start {product}’s protected space.", { product: productIdentity.productName }),
       tryAgain: t("Try again"),
       report: t("Send a report"),
       sending: t("Sending…"),
@@ -4732,7 +4732,7 @@ export const SANDBOX_SETUP_WORDS = {
     },
     /** An earlier Genex set the protected space up for an older sandbox: one approval updates it. */
     reinstall: {
-      title: t("Genex’s protected space needs an update"),
+      title: t("{product}’s protected space needs an update", { product: productIdentity.productName }),
       line: t("Windows will ask you to allow it once."),
       update: t("Update"),
       updating: t("Waiting for your OK"),
@@ -4744,12 +4744,12 @@ export const SANDBOX_SETUP_WORDS = {
     },
     /** Windows will not sign the sandbox user in ("Allow log on locally" was taken from it). */
     logonRight: {
-      line: t("Windows doesn’t let Genex’s agents sign in on this PC. Set up allows it."),
+      line: t("Windows doesn’t let {product}’s agents sign in on this PC. Set up allows it.", { product: productIdentity.productName }),
     },
   },
   /** A Windows window opened before the core: what the start is doing, by `StartStep`. */
   starting: {
-    title: t("Starting Genex"),
+    title: t("Starting {product}", { product: productIdentity.productName }),
     line: t("Getting your games and the protected workspace ready."),
     step: {
       agents: t("Preparing your agents"),
@@ -4760,22 +4760,22 @@ export const SANDBOX_SETUP_WORDS = {
   },
   /** Genex moving its files to the folder chosen in Settings → Storage, then starting again. */
   moving: {
-    title: t("Moving your Genex files"),
-    line: (to: string) => t("To {folder}. Genex reopens when it’s done.", { folder: to }),
+    title: t("Moving your {product} files", { product: productIdentity.productName }),
+    line: (to: string) => t("To {folder}. {product} reopens when it’s done.", { product: productIdentity.productName, folder: to }),
     counting: t("Counting files"),
     progress: (done: number, total: number) =>
       t("{done} of {total}", { done: sizeWords(done), total: sizeWords(total) }),
   },
   /** A move that stopped with some files already in the new folder: Try again carries it on. */
   moveStopped: {
-    title: t("Genex couldn’t finish moving its files"),
+    title: t("{product} couldn’t finish moving its files", { product: productIdentity.productName }),
     line: (to: string) => t("Some are already in {folder}. Try again to finish moving them.", { folder: to }),
     tryAgain: t("Try again"),
     quit: t("Quit"),
   },
   /** The folder Genex keeps its files in is not there (its drive is unplugged). */
   dataMissing: {
-    title: t("Genex can’t find its files"),
+    title: t("{product} can’t find its files", { product: productIdentity.productName }),
     line: (dir: string) => t("They’re in {folder}. Connect that drive, then try again.", { folder: dir }),
     tryAgain: t("Try again"),
     checking: t("Checking…"),
@@ -4783,8 +4783,8 @@ export const SANDBOX_SETUP_WORDS = {
   },
   /** The studio's harness would not start: its error, Try again, a report and Quit. */
   startFailed: {
-    title: t("Genex couldn’t start"),
-    line: t("The part of Genex that runs your agents didn’t start."),
+    title: t("{product} couldn’t start", { product: productIdentity.productName }),
+    line: t("The part of {product} that runs your agents didn’t start.", { product: productIdentity.productName }),
     tryAgain: t("Try again"),
     quit: t("Quit"),
   },
@@ -4794,8 +4794,8 @@ export const SANDBOX_SETUP_WORDS = {
   update: {
     ready: (version: string | null) =>
       version
-        ? t("Genex {version} is ready and may fix this.", { version })
-        : t("A new version of Genex is ready and may fix this."),
+        ? t("{product} {version} is ready and may fix this.", { product: productIdentity.productName, version })
+        : t("A new version of {product} is ready and may fix this.", { product: productIdentity.productName }),
   },
 } as const;
 

@@ -128,15 +128,31 @@ async function attachedLogs(draft: FeedbackDraft, sources: FeedbackSources): Pro
   };
 }
 
-/** Route product feedback without reading logs until the destination is enabled. */
+/** An older service or a signed-out account can still use the support mailbox. */
+export async function feedbackAvailable(fetcher: typeof fetch): Promise<boolean> {
+  if (identity.genexWorkspaceEnabled) return true;
+  const url = new URL("/backend/api/desktop/feedback/capabilities", identity.website);
+  try {
+    const response = await fetcher(url.href, { credentials: "include", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(3000) });
+    return response.ok && (await response.json())?.available === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Validate the draft before opening any log or account sources. */
 export async function sendProductFeedback(payload: unknown, sources: () => FeedbackSources): Promise<void> {
-  if (!identity.genexWorkspaceEnabled) throw new Error(t("Feedback is unavailable in this build."));
-  return sendFeedback(payload, sources());
+  const draft = parseDraft(payload);
+  const destination = identity.genexWorkspaceEnabled ? FEEDBACK_URL : new URL("/backend/api/desktop/feedback", identity.website).href;
+  return postFeedback(draft, sources(), destination);
 }
 
 /** Check the dialog's payload, build the report and post it; throws when genex.games refuses it. */
 export async function sendFeedback(payload: unknown, sources: FeedbackSources): Promise<void> {
-  const draft = parseDraft(payload);
+  return postFeedback(parseDraft(payload), sources, FEEDBACK_URL);
+}
+
+async function postFeedback(draft: FeedbackDraft, sources: FeedbackSources, destination: string): Promise<void> {
   const report: FeedbackReport = {
     text: draft.text,
     screen: draft.screen,
@@ -144,11 +160,16 @@ export async function sendFeedback(payload: unknown, sources: FeedbackSources): 
     os: sources.os,
     ...(draft.appLogs || draft.chatId ? { logs: await attachedLogs(draft, sources) } : {}),
   };
-  const res = await sources.fetch(FEEDBACK_URL, {
+  const mixel = destination !== FEEDBACK_URL;
+  const res = await sources.fetch(destination, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    redirect: "error",
+    credentials: mixel ? "include" : "omit",
+    headers: { "Content-Type": "application/json", ...(mixel && { origin: new URL(destination).origin }) },
     body: JSON.stringify(report),
     signal: AbortSignal.timeout(FEEDBACK_TIMEOUT_MS),
   });
-  if (!res.ok) throw new Error(MESSAGE.refused(res.status));
+  if (mixel) {
+    if (res.status !== 202 || (await res.json())?.accepted !== true) throw new Error(t("Unable to send feedback. Try again in a moment."));
+  } else if (!res.ok) throw new Error(MESSAGE.refused(res.status));
 }

@@ -11,9 +11,10 @@ import type { ConversationRecord, GameProject, ThreadMeta } from "../types.ts";
 import { Dot, IconButton } from "../ui/kit.tsx";
 import { Icon, type IconName } from "../ui/icons.tsx";
 import { NewGamesBrand } from "../ui/NewGamesBrand.tsx";
-import { openNewGames } from "./NewGamesWorkspace.tsx";
+import { MixelFriends, MixelPlate, MixelRecent } from "../play/MixelPlate.tsx";
+import { showMixelCatalog } from "../play/mixel-navigation.ts";
 import identity from "../../shared/product-identity.json" with { type: "json" };
-import { openSettings, SettingsSection } from "../settings-navigation.ts";
+
 import { GameAvatar } from "../ui/GameAvatar.tsx";
 import { projectKindLabel } from "../project-kind.ts";
 import { Shortcut } from "../ui/Shortcut.tsx";
@@ -206,7 +207,7 @@ export function Sidebar(props: Props): JSX.Element {
             inert={!playOpen}
             onScroll={(event) => onScroll(event.currentTarget)}
           >
-            {identity.genexWorkspaceEnabled && <PlayRecent />}
+            {identity.genexWorkspaceEnabled ? <PlayRecent /> : <MixelRecent />}
           </div>
           <div
             className="sidebar-scroll"
@@ -227,9 +228,9 @@ export function Sidebar(props: Props): JSX.Element {
           </div>
           <span className="sidebar-fade" aria-hidden="true" />
         </div>
-        {identity.genexWorkspaceEnabled && (
+        {identity.genexWorkspaceEnabled ? (
           <SidebarFriends onPlayMode={(play) => props.onPlayMode(play, PlayModeVia.Friends)} />
-        )}
+        ) : <MixelFriends play={() => props.onPlayMode(true, PlayModeVia.Friends)} />}
         <SidebarFooter {...props} />
       </div>
       {/* Shown once, until the first sign-in: the account plate stays under it. */}
@@ -237,11 +238,7 @@ export function Sidebar(props: Props): JSX.Element {
       {identity.genexWorkspaceEnabled ? (
         <ProfilePlate playOpen={playOpen} onPlayMode={(play) => props.onPlayMode(play, PlayModeVia.ProfilePlate)} />
       ) : (
-        <div className="sidebar-nav">
-          <NavRow icon="character" data-newgames-account-settings onClick={() => openSettings(SettingsSection.Account)}>
-            {t("Account")}
-          </NavRow>
-        </div>
+        <MixelPlate play={() => props.onPlayMode(true, PlayModeVia.ProfilePlate)} />
       )}
     </nav>
   );
@@ -466,7 +463,6 @@ function SidebarTitlebar({
           onRead={onReadNotices}
           onClear={onClearNotices}
         />
-        {identity.genexWorkspaceEnabled && (
           <Hint label={FEEDBACK_WORDS.title}>
             <button
               type="button"
@@ -479,7 +475,6 @@ function SidebarTitlebar({
               <Icon name="bug" />
             </button>
           </Hint>
-        )}
       </div>
     </div>
   );
@@ -537,12 +532,12 @@ function SidebarTop(props: Props & { studio: ConversationRecord | undefined; har
         >
           <NewGamesBrand />
         </button>
-        {identity.genexWorkspaceEnabled && (
-          <PlaySwitch playing={playOpen} onChange={(play) => onPlayMode(play, PlayModeVia.Switch)} />
-        )}
+        <PlaySwitch playing={playOpen} onChange={(play) => onPlayMode(play, PlayModeVia.Switch)} />
       </div>
       <div className="sidebar-fold" data-folded={!playOpen} inert={!playOpen}>
-        {identity.genexWorkspaceEnabled && <PlayShelfRows onPick={() => onNav(NavItem.PlayShelf)} />}
+        {identity.genexWorkspaceEnabled ? <PlayShelfRows onPick={() => onNav(NavItem.PlayShelf)} /> : (
+          <NavRow icon="gamepad" onClick={showMixelCatalog}>{t("Games")}</NavRow>
+        )}
       </div>
       <div className="sidebar-fold" data-folded={playOpen} inert={playOpen}>
         <div className="sidebar-nav">
@@ -571,11 +566,7 @@ function SidebarTop(props: Props & { studio: ConversationRecord | undefined; har
             >
               {t("Items")}
             </NavRow>
-          ) : (
-            <NavRow icon="gamepad" data-newgames-catalog onClick={() => openNewGames("catalog")}>
-              {t("Discover games")} <Icon name="arrow-up-right" size={12} />
-            </NavRow>
-          )}
+          ) : null}
           {studio && (
             <Hint label="Harness" shortcut="⌘2">
               <NavRow

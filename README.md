@@ -1,9 +1,9 @@
 <p align="center"><img src="src/renderer/media/mixel-mark.png" width="72" alt=""></p>
 <h1 align="center">Mixel Studio</h1>
 <p align="center"><strong>Build games with Codex or DeepSeek Harness. Play every change on your desktop.</strong></p>
-<p align="center"><strong><a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab24/Mixel-Studio-0.2.11-lab24-Windows-x64-Setup.exe">Download for Windows x64</a></strong> · <a href="https://github.com/mixel-games/mixel-desktop/releases/tag/v0.2.11-lab24">Release notes</a> · <a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab24/Mixel-Studio-0.2.11-lab24-SHA256SUMS.txt">SHA-256</a></p>
+<p align="center"><strong><a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab25/Mixel-Studio-0.2.11-lab25-Windows-x64-Setup.exe">Download for Windows x64</a></strong> · <a href="https://github.com/mixel-games/mixel-desktop/releases/tag/v0.2.11-lab25">Release notes</a> · <a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab25/Mixel-Studio-0.2.11-lab25-SHA256SUMS.txt">SHA-256</a></p>
 <p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="The Mixel mascot races along a glowing track through a desert canyon, a toy city, and ink-wash mountains."></a></p>
-<p align="center">0.2.11-lab24 · Unsigned Windows preview · <a href="LICENSE">MIT license</a></p>
+<p align="center">0.2.11-lab25 · Unsigned Windows preview · <a href="LICENSE">MIT license</a></p>
 <p align="center">
   <a href="#showcase">Showcase</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -100,10 +100,11 @@ A good first request gives the agent one rule to change, one constraint to keep,
 
 ## Agents
 
-Open **Plugins → Skills → Studio** to search the official Mixel Skills. Preview lab24 includes eight Mixel guides and 79 specialist guides covering disciplines, engines, platforms and tooling. Codex and DeepSeek Harness receive the path to the offline router when working on your game. Project-specific instructions and skills stay in your game folder. The [developer guide](https://mixel.games/en/developers#skills) has the same library for other agents and older Studio releases.
+Open **Plugins → Skills → Studio** to search the official Mixel Skills. Preview lab25 includes eight Mixel guides and 79 specialist guides covering disciplines, engines, platforms and tooling. Codex and DeepSeek Harness receive the path to the offline router when working on your game. Project-specific instructions and skills stay in your game folder. The [developer guide](https://mixel.games/en/developers#skills) has the same library for other agents and older Studio releases.
 
 | Agent | Connect | Use in a project |
 | --- | --- | --- |
+| **Mixel Agent and hosted models** | Sign in to your Mixel account. The model menu lists models available to your membership. | Select a model in the Mixel group. Questions use the conversation history. Edit requests can change the open project and draw on your Mixel credits. |
 | **Codex** | Install the Codex CLI and sign in with your own account. Confirm the connection in **Settings → Model Providers**. | Select a Codex model from the game chat's model menu. |
 | **DeepSeek Harness** | Add your DeepSeek API key in **Settings → Model Providers**. Live requests use your DeepSeek API balance. | Select a DeepSeek Harness model from the same menu. |
 
@@ -120,7 +121,7 @@ Switch models from the same game chat to hand off work on the same files. Studio
 | Integration | What to expect in the Windows preview |
 | --- | --- |
 | **HTML, JavaScript, and Three.js** | Open a local web project, work on it with the selected agent, and play the web build in **Live**. |
-| **Unreal Engine, Unity, Godot, and Roblox Studio** | The upstream connector sources are included. See [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does) for each engine's setup and workflow. These native plugins are outside the reviewed Windows preview plugin catalog. |
+| **Local Blender, Godot, Roblox Studio, Unity and Unreal Engine** | Open Plugins to enable the connector for the editor installed on this computer. Check the connector's setup instructions before using it in a project. |
 | **Tripo and Meshy** | Generate a model in [Tripo](https://www.tripo3d.ai/) or [Meshy](https://www.meshy.ai/), export a GLB, and bring it into Studio as a project asset. The generators run as separate services. |
 
 For a model import, put the GLB in `assets/` or `public/assets/` and inspect it in **Assets**. Then reference the file from the scene and check its scale, orientation, and lighting in **Live**.
@@ -129,7 +130,7 @@ For a model import, put the GLB in `assets/` or `public/assets/` and inspect it 
 
 - **Local iteration.** Playtest your project in **Live** first. For a standalone web build, keep the entry page and its relative asset paths together.
 - **Web upload.** Use the browser upload or the CLI workflow in [Mixel for developers](https://mixel.games/developers). The workflow goes from an upload to a private playable preview, followed by a submission for public review.
-- **Optional desktop Publisher.** The separately supplied Publisher can prepare a private candidate for an eligible web project.
+- **Optional desktop Publisher.** The Windows preview includes the reviewed Publisher package. You can enable it to prepare a private candidate for an eligible web project.
 
 ## Development
 

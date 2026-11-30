@@ -5,7 +5,10 @@
  */
 import { useState } from "react";
 import { ThreadKind } from "../../shared/event-log.ts";
+import { PermissionMode } from "../../shared/permissions.ts";
+import { isStudioHarness } from "../../shared/providers.ts";
 import { useComposerModel } from "../chat/use-composer-model.ts";
+import { parseModelKey } from "../model-key.ts";
 import { safeStorage, storageKeyFor, type KeyValueStorage } from "../storage.ts";
 import type { EngineDescriptor, ThreadMeta } from "../types.ts";
 
@@ -24,4 +27,21 @@ export function useHomeComposerModel(engines: EngineDescriptor[], onEnginesRefre
   const [storage] = useState(safeStorage);
   const [thread] = useState(() => forgetHomePick(storage));
   return useComposerModel({ thread, engines, onEnginesRefresh, storage });
+}
+
+/** Access for the game this draft will open, scoped to the harness the user picked it for. */
+export function useHomeGameAccess(modelKey: string | null) {
+  const { engine } = parseModelKey(modelKey);
+  const [pick, setPick] = useState<{ engine: string; mode: PermissionMode } | null>(null);
+  if (pick && pick.engine !== engine) setPick(null);
+  const mode = pick?.engine === engine ? pick.mode : undefined;
+  const permissions = isStudioHarness(engine)
+    ? {
+        engine,
+        mode: mode ?? PermissionMode.Auto,
+        autoUnavailable: false,
+        onMode: (next: PermissionMode) => setPick({ engine, mode: next }),
+      }
+    : null;
+  return { mode, permissions };
 }

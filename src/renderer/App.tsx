@@ -16,7 +16,6 @@
 import type { JSX } from "react";
 import { lazy, Suspense, useEffect, useRef } from "react";
 import { t } from "../shared/i18n.ts";
-import identity from "../shared/product-identity.json" with { type: "json" };
 import { ColorTweakerHost } from "./appearance/tweaker/ColorTweakerHost.tsx";
 import { AnalyticsConsent } from "./panels/AnalyticsConsent.tsx";
 import { AppDialogs } from "./panels/AppDialogs.tsx";
@@ -24,6 +23,8 @@ import { GenexPromo } from "./panels/GenexPromo.tsx";
 import { nativeViewsUp } from "./play/play-model.ts";
 import { AvatarWelcome } from "./play/AvatarWelcome.tsx";
 import { PlayViewerLayer } from "./play/PlayViewerLayer.tsx";
+import identity from "../shared/product-identity.json" with { type: "json" };
+const MixelRoom = lazy(() => import("./play/MixelRoom.tsx").then(room => ({ default: room.MixelRoom })));
 import { useGuestSignIn } from "./play/use-genex-sign-in.ts";
 import { usePlayRemixes } from "./play/use-play-remixes.ts";
 import { AppSidebar } from "./shell/AppSidebar.tsx";
@@ -90,7 +91,7 @@ function Rooms({
       )}
       {chrome.playOpen && !chrome.pluginsOpen && (
         <Suspense fallback={null}>
-          <PlayPages chrome={chrome} onNewGame={navigation.newGame} />
+          {identity.genexWorkspaceEnabled ? <PlayPages chrome={chrome} onNewGame={navigation.newGame} /> : <MixelRoom chrome={chrome} />}
         </Suspense>
       )}
     </>
@@ -185,9 +186,7 @@ export function App(): JSX.Element {
         </Suspense>
       )}
       {/* The first-run cards wait for the analytics question: two never stack. */}
-      {identity.genexWorkspaceEnabled && (
-        <GenexPromo welcoming={welcoming || analytics.asking} pluginsOpen={chrome.workspaceCovered} project={project} />
-      )}
+      <GenexPromo welcoming={welcoming || analytics.asking} pluginsOpen={chrome.workspaceCovered} project={project} />
       <AvatarWelcome blocked={welcoming || analytics.asking} />
       <PlayViewerLayer />
       <Toasts />

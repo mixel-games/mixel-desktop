@@ -34,7 +34,7 @@ export function firstScreenReady(screen: FirstScreen): boolean {
 
 /** Name the loader in the window's language: index.html can only say it in English. */
 export function labelAppLoader(page: Pick<Document, "getElementById"> = document): void {
-  page.getElementById(APP_LOADER_ID)?.setAttribute("aria-label", t("Opening Genex"));
+  page.getElementById(APP_LOADER_ID)?.setAttribute("aria-label", t("Opening Mixel Studio"));
 }
 
 /** Fade the loader out and remove it; a second call, or a page without it, does nothing. */

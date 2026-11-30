@@ -95,6 +95,7 @@ export const STUDIO_INVOKE_CHANNELS = {
   "studio:settings.set": "setSettings",
   "studio:diagnostics": "diagnostics",
   "studio:feedback.send": "sendFeedback",
+  "studio:feedback.available": "feedbackAvailable",
   "studio:licenses": "licenses",
   "studio:run-sharing.status": "runSharingStatus",
   "studio:run-sharing.set": "setRunSharing",
@@ -283,6 +284,15 @@ export const STUDIO_INVOKE_CHANNELS = {
   "studio:items.local-share": "itemsLocalShare",
   "studio:items.local-settle": "itemsLocalSettle",
   "studio:genex-account.read": "genexAccount",
+  "studio:mixel-account.sign-in": "signInMixelAccount",
+  "studio:mixel-account.read": "readMixelAccount",
+  "studio:mixel-account.membership": "readMixelMembership",
+  "studio:mixel-account.friends": "readMixelFriends",
+  "studio:mixel-library.catalog": "mixelCatalog",
+  "studio:mixel-library.view": "showMixelSurface",
+  "studio:mixel-account.sign-out": "signOutMixelAccount",
+  "studio:mixel-account.poll": "pollMixelAccountSignIn",
+  "studio:mixel-account.cancel": "cancelMixelAccountSignIn",
   "studio:genex-account.sign-in": "genexSignIn",
   "studio:genex-account.cancel": "genexCancelSignIn",
   "studio:genex-account.sign-out": "genexSignOut",
@@ -436,6 +446,7 @@ export interface StudioInvokePayloads {
   "studio:settings.set": Arg<"setSettings", 0>;
   "studio:diagnostics": undefined;
   "studio:feedback.send": Arg<"sendFeedback", 0>;
+  "studio:feedback.available": undefined;
   "studio:licenses": undefined;
   "studio:run-sharing.status": undefined;
   "studio:run-sharing.set": { on: Arg<"setRunSharing", 0> };
@@ -631,6 +642,15 @@ export interface StudioInvokePayloads {
   "studio:items.local-share": { project: string; localId: string; contentHash: string; shared: boolean };
   "studio:items.local-settle": { project: string; force: boolean };
   "studio:genex-account.read": undefined;
+  "studio:mixel-account.sign-in": undefined;
+  "studio:mixel-account.read": undefined;
+  "studio:mixel-account.membership": { owner: string };
+  "studio:mixel-account.friends": { owner: string };
+  "studio:mixel-library.catalog": Arg<"mixelCatalog", 0>;
+  "studio:mixel-library.view": Arg<"showMixelSurface", 0>;
+  "studio:mixel-account.sign-out": undefined;
+  "studio:mixel-account.poll": undefined;
+  "studio:mixel-account.cancel": undefined;
   "studio:genex-account.sign-in": undefined;
   "studio:genex-account.cancel": undefined;
   "studio:genex-account.sign-out": undefined;

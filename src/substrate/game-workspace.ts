@@ -19,6 +19,7 @@
  * this module re-exports what its callers have always imported from here.
  */
 import { cp, lstat, mkdir, readdir, readFile, realpath, rmdir, stat, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { type CoverLook, firstCoverRecipe, rollCoverRecipe } from "../shared/cover-recipe.ts";
@@ -111,6 +112,7 @@ import {
 } from "./project-shape.ts";
 import { renderDumpRules } from "./render-dumps.ts";
 import { ensureRepo } from "./snapshots.ts";
+import { isMixelTemplate, type MixelTemplateId } from "../shared/mixel-templates.ts";
 import { workspaceContentStamp } from "./workspace-content.ts";
 
 /** The public shape of a game folder is a contract the UI reads too; it lives in `shared/game-project.ts`. */
@@ -213,9 +215,11 @@ export interface AdoptOptions {
 
 /** The caller's own rules for a chosen folder, given its real path: rejects to refuse it. */
 export type LocationCheck = (real: string) => Promise<void>;
+type MixelSeed = { id: MixelTemplateId; html: Buffer };
 
 /** Where Create game makes a game: the games folder, unless the user chose another. */
 export interface CreateOptions {
+  mixelTemplate?: MixelTemplateId;
   /** The folder the user chose; the game gets a new folder of its own inside it. */
   parent?: string;
   /** Checked on the one real path the game is then created in, before anything is written. */
@@ -669,17 +673,19 @@ export class GameWorkspaces {
    * returns an existing game, so a name that collides with a game never writes into it. A name held
    * by a removed game moves to the next free name instead.
    */
-  async makeEmpty(requestedName: string, options: Partial<ScaffoldOptions> = {}): Promise<GameProject> {
+  async makeEmpty(requestedName: string, options: Partial<ScaffoldOptions> = {}, seed?: MixelSeed): Promise<GameProject> {
     await this.loadIndex();
     assertProjectName(requestedName);
     const name = await this.#resolveScaffoldName(requestedName);
     const dir = this.dirFor(name);
     if ((await readdir(dir).catch(() => [])).length > 0) {
+      if (seed) throw new Error("模板目标文件夹已被占用，请重试。");
       await this.touch(name);
       return this.#describe(name, dir);
     }
     await ensureDir(dir);
-    await this.#writeBookkeeping(dir, { name, title: options.title ?? requestedName });
+    if (seed) await writeFile(path.join(dir, "index.html"), seed.html, {flag:"wx"});
+    await this.#writeBookkeeping(dir, { name, title: options.title ?? requestedName }, seed);
     await this.touch(name);
     return this.#describe(name, dir);
   }
@@ -750,14 +756,17 @@ export class GameWorkspaces {
    */
   async create(requestedTitle: string, options: CreateOptions = {}): Promise<GameProject> {
     const title = validateGameTitle(requestedTitle);
+    if (options.mixelTemplate !== undefined && !isMixelTemplate(options.mixelTemplate)) throw new Error("未知 Mixel 模板。");
+    const seed = options.mixelTemplate === undefined ? undefined : {id:options.mixelTemplate,
+      html:await readFile(path.join(this.templateDir, "..", "mixel-templates", options.mixelTemplate + ".html"))};
     await this.loadIndex();
     await ensureDir(this.root);
     if (options.parent !== undefined) {
       const parent = await this.location(options.parent, options.allowed);
-      if (parent !== (await realpath(this.root))) return this.#createIn(parent, title, options.provisional);
+      if (parent !== (await realpath(this.root))) return this.#createIn(parent, title, options.provisional, seed);
     }
     const name = await this.#reserveFreeName(slugFromName(title));
-    await this.makeEmpty(name, { title });
+    await this.makeEmpty(name, { title }, seed);
     await this.#rollCover(name, provisional(options.provisional));
     return this.#describe(name, this.dirFor(name));
   }
@@ -793,7 +802,7 @@ export class GameWorkspaces {
    * an alias. The name is checked against the library and the alias set with no wait between, so
    * two games made at once never share one.
    */
-  async #createIn(parent: string, title: string, waiting?: boolean): Promise<GameProject> {
+  async #createIn(parent: string, title: string, waiting?: boolean, seed?: MixelSeed): Promise<GameProject> {
     const dir = await reserveNamedFolder(parent, folderNameFromTitle(title), (candidate) =>
       this.#removedGameAt(candidate),
     );
@@ -810,7 +819,7 @@ export class GameWorkspaces {
     });
     this.#aliases.set(name, dir);
     await this.#saveIndex();
-    await this.makeEmpty(name, { title });
+    await this.makeEmpty(name, { title }, seed);
     await this.#rollCover(name, provisional(waiting));
     return this.#describe(name, dir);
   }
@@ -1344,6 +1353,22 @@ export class GameWorkspaces {
     return there ? StarterFile.Own : StarterFile.Missing;
   }
 
+  /** Whether the actual entry being served and the module it boots are still the stock web starter. */
+  async isStarterPage(project: string, html: string): Promise<boolean> {
+    const template = await readFile(path.join(this.templateDir, STARTER_PAGE), "utf8").catch(() => null);
+    if (template === null || !filledTemplate(template, html)) return false;
+    const root = await realpath(this.dirFor(project)).catch(() => null);
+    if (!root) return false;
+    const code = path.join(root, STARTER_CODE);
+    if ((await realpath(code).catch(() => null)) !== code) return false;
+    const [stock, info] = await Promise.all([
+      readFile(path.join(this.templateDir, STARTER_CODE)).catch(() => null),
+      lstat(code).catch(() => null),
+    ]);
+    return !!stock && info?.isFile() === true && info.size === stock.length &&
+      stock.equals(await readFile(code).catch(() => Buffer.alloc(0)));
+  }
+
   /** Write a detected shape into studio.json once, so the folder's way of running is explicit and editable. */
   async #recordShape(dir: string, shape: ProjectShape): Promise<void> {
     const file = path.join(dir, "studio.json");
@@ -1647,13 +1672,14 @@ export class GameWorkspaces {
    * Genex's own bookkeeping and nothing else, for a folder that is no web game: its record
    * (studio.json without the starter's `contractVersion`), the ignore rules and version history.
    */
-  async #writeBookkeeping(dir: string, options: { name: string; title: string }): Promise<void> {
+  async #writeBookkeeping(dir: string, options: { name: string; title: string }, seed?: MixelSeed): Promise<void> {
     const studioPath = path.join(dir, "studio.json");
     if (!(await pathExists(studioPath))) {
       const createdAt = new Date().toISOString();
       await writeFile(
         studioPath,
-        `${JSON.stringify({ name: options.name, title: options.title, createdAt }, null, 2)}\n`,
+        `${JSON.stringify({ ...options, createdAt, ...(seed && {mixelTemplate: {id:seed.id, version:1,
+          publisher:"Mixel", sha256:createHash("sha256").update(seed.html).digest("hex")}}) }, null, 2)}\n`,
       );
     }
     // Before the repository exists, as for the starter: the first commit follows the rules.

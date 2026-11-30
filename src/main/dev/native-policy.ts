@@ -104,6 +104,7 @@ const NATIVE_CHANNELS = [
   "studio:run-sharing.delete",
   // Send feedback posts the report to genex.games: the network.
   "studio:feedback.send",
+  "studio:feedback.available",
   "studio:cancel-model-download",
   "studio:export",
   // The one channel that opens the network: "Install packages" runs the folder's own
@@ -478,6 +479,15 @@ const FIXTURE_SAFE = [
   // The app's Genex account: a fixture launch's is its own (`dev/fixture-genex-account.ts`), signed
   // in as the fixture account it asked for; its sign-in opens no page and its sign-out lasts the launch.
   "studio:genex-account.read",
+  "studio:mixel-account.sign-in",
+  "studio:mixel-account.read",
+  "studio:mixel-account.membership",
+  "studio:mixel-account.friends",
+  "studio:mixel-library.catalog",
+  "studio:mixel-library.view",
+  "studio:mixel-account.sign-out",
+  "studio:mixel-account.poll",
+  "studio:mixel-account.cancel",
   "studio:genex-account.sign-in",
   "studio:genex-account.cancel",
   "studio:genex-account.sign-out",

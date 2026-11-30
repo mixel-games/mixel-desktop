@@ -303,7 +303,9 @@ export async function openDeepSeekTaskHome({ liveRoot, projectVault, cwd, resume
       await assertDeepSeekPhysicalPath(archive, false);
       await mkdir(archive, { recursive: true });
       await samePhysicalPath(archive);
-      const temp = await mkdtemp(path.join(archive, ".incoming-"));
+      // Windows mkdtemp rejects long profile paths even when mkdir supports them.
+      const temp = path.join(archive, ".incoming-" + randomUUID());
+      await mkdir(temp, {mode: 0o700});
       try {
         const hash = await copyLog(path.join(active(id), LOG), path.join(temp, LOG), id, cwd, decoderNode);
         if (base && hash === priorDigest) return { revision: base, hash }; // a stop with no new durable events

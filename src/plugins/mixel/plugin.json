@@ -1,0 +1,54 @@
+{
+  "apiVersion": 3,
+  "id": "mixel",
+  "version": "0.3.1",
+  "name": "Mixel Agent",
+  "publisher": "Mixel",
+  "description": "Mixel creation models and game discovery for project chat.",
+  "backend": "backend.mjs",
+  "capabilities": [],
+  "tools": [
+    {
+      "name": "edit",
+      "description": "Edit the open game project using a model available to the signed-in Mixel account. The Windows project harness supports multi-file JavaScript, TypeScript and native game source. Sending a project chat message with a selected Mixel model reserves platform credits automatically and settles actual usage.",
+      "parameters": {
+        "type": "object",
+        "properties": {"instruction":{"type":"string"},"model":{"type":"string"}},
+        "required":["instruction","model"]
+      },
+      "timeoutMs": 540000
+    },
+    {
+      "name": "models",
+      "description": "List creation models currently offered to the connected Mixel account. Read-only and free. Availability in the catalog does not authorize a paid call.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "games",
+      "description": "Search public Mixel games for the current creator by title or topic. Free. Results are references to published games, without source or remix permissions.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "name": "models",
+      "label": "Creation models"
+    }
+  ],
+  "skills": [],
+  "panels": [],
+  "settings": []
+}

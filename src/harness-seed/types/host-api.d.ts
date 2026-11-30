@@ -1053,6 +1053,8 @@ export interface CompleteResponse {
 // ↑ src/shared/engine-requests.ts
 
 export interface DelegateResult {
+  /** The hosted model answered the person without opening the project for work. */
+  mixelConversation?: boolean;
   requestedModel?: string;
   cliVersion?: string;
   cliPath?: string;

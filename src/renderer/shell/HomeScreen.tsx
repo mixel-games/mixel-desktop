@@ -31,12 +31,13 @@ import { PromptBar, type ComposerExtras } from "../ui/PromptBar.tsx";
 import { withViewTransition } from "../ui/view-transition.ts";
 import type { ComposerHandoff } from "./use-composer-handoff.ts";
 import { type HomeVisitAnalytics, useHomeVisit } from "./use-home-analytics.ts";
-import { useHomeComposerModel } from "./use-home-composer.ts";
+import { useHomeComposerModel, useHomeGameAccess } from "./use-home-composer.ts";
 import { homeUnderControls, useHomeUnderControls } from "../window-controls.ts";
 import { nativeViewsUp } from "../play/play-model.ts";
 import type { ShellChrome } from "./use-shell-chrome.ts";
 import { HomeBackdropButton } from "./HomeBackdropButton.tsx";
 import { HomeFolderChip } from "./HomeFolderChip.tsx";
+import { MixelTemplateMenu } from "./MixelTemplateMenu.tsx";
 import { StatusOrb } from "../ui/StatusOrb.tsx";
 
 /** Home's words. */
@@ -111,6 +112,7 @@ function HomeScreen({
   const engines = useEngines((s) => s.list);
   const rootLabel = useLibrary((s) => s.rootLabel);
   const model = useHomeComposerModel(engines, app.engines.refresh);
+  const access = useHomeGameAccess(model.selected);
   const [location, setLocation] = useState<GameLocation | null>(null);
   const [draft, setDraft] = useState("");
   const visit = useHomeVisit(app, draft);
@@ -129,6 +131,7 @@ function HomeScreen({
       ...(extras ? { extras } : {}),
       modelKey: model.selected,
       effort: model.effort ?? null,
+      ...(access.mode ? { permissionMode: access.mode } : {}),
       ...(location ? { parent: location.dir } : {}),
     };
     visit.launched(input);
@@ -143,6 +146,7 @@ function HomeScreen({
         gameMode
         placeholder={launch ? chatPlaceholder({ revisingPlan: false, studio: false, draft: false }) : HOME_PLACEHOLDER}
         model={model.bar}
+        permissions={access.permissions}
         busy={launch !== null}
         value={draft}
         onChange={setDraft}
@@ -183,6 +187,7 @@ function HomeScreen({
               onInspect={(inspection) => dialogs.dispatch({ type: "picked", inspection })}
               onProblem={(words) => app.notify(words, ToastTone.Error)}
             />
+            <MixelTemplateMenu app={app} {...(location && { parent: location.dir })} />
             {/* Only while the box is empty or still holds a suggestion: it never replaces the user's words. */}
             <button
               type="button"

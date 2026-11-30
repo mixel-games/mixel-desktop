@@ -9,6 +9,27 @@ import { ElidedKind, StateShape, keepPathsOf } from "../shared/studio-state-shap
 /** The studio reads at most this much of a `state()` whole; past it, the largest lists are cut. */
 export const STATE_MAX_CHARS = 48_000;
 
+/** Report what actually loaded in Live. A DOM or canvas game may have zero WebGL draws. */
+export const LIVE_PAGE_PROBE = `(() => {
+  const complete = document.readyState === "complete";
+  let state = null;
+  try {
+    const clock = window.__studioClock;
+    const full = clock?.state?.();
+    const stats = clock?.stats?.();
+    if (full) state = {
+      drawCalls: full.render?.drawCalls ?? null,
+      canvas: document.querySelector("canvas") !== null,
+      frameAsked: stats ? stats.pendingRaf > 0 || stats.frames > 0 : null
+    };
+    if (complete && document.head.querySelector("title[data-studio-empty-starter]") &&
+        document.body?.childElementCount === 0 && !document.body.textContent.trim()) {
+      state = { ...state, phase: "empty", drawCalls: 0 };
+    }
+  } catch {}
+  return { complete, resources: performance.getEntriesByType("resource").length, state };
+})()`;
+
 /** Installed once per page: remembers whether any trusted (native) input ever arrived. */
 export const TRUSTED_PROBE = `(() => {
   if (window.__studioTrustedProbe) return true;

@@ -37,7 +37,7 @@ export function HomeBackdropButton({ picked }: { picked: string | null }): JSX.E
         aria-label={MESSAGE.button}
         data-home-backdrop-button
         data-glint={found ? undefined : true}
-        className="home-backdrop-button"
+        className="no-drag home-backdrop-button"
       >
         <Icon name="image" size={16} />
         {!found && (

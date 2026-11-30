@@ -1,7 +1,9 @@
 import { rendererBuildOptions, rendererBundleReport, studioRendererBuild } from "./renderer-build.mjs";
 import { MAIN_CATALOG_DIR, mainCatalogEntries, mainCatalogs, mainStartupReport } from "./main-build.mjs";
-import { vendorEmbedSdk } from "./build-plugins.mjs";
+import { engineDigest, localEngineIds } from "../src/substrate/plugins/reviewed-engines.ts";
+import { buildLocalEnginePlugins, vendorEmbedSdk } from "./build-plugins.mjs";
 import { PUBLISHER_ID, verifyReviewedPublisher } from "../src/substrate/plugins/reviewed-publisher.ts";
+import { MIXEL_PLUGIN_ID, verifyMixelPlugin } from "../src/substrate/plugins/reviewed-mixel.ts";
 import { assertThreeLibsListed, stylesheetPackages, writeBundledNotices } from "./third-party-notices.mjs";
 import { patchSandboxRuntime } from "./patch-sandbox-runtime.mjs";
 await patchSandboxRuntime();
@@ -92,7 +94,7 @@ const shared = {
 };
 
 /** The main process, its terminal host and the preload: Node bundles. */
-async function nodeContexts() {
+async function nodeContexts(enginePins) {
   return [
     await esbuild.context({
       ...shared,
@@ -121,6 +123,7 @@ async function nodeContexts() {
     }),
     await esbuild.context({
       ...shared,
+      define: { ...shared.define, __MIXEL_ENGINE_PINS__: JSON.stringify(enginePins) },
       entryPoints: [path.join(root, "src/main/index.ts")],
       outfile: path.join(dist, "main/app.mjs"),
       format: "esm",
@@ -304,8 +307,13 @@ async function runContexts(contexts) {
   return bundledInputs;
 }
 
-/** Supply the runtime SDK and one reviewed, opt-in package. No upstream native seeds or catalog. */
+/** The platform connection and optional publisher are separate from the five local editor packages. */
 async function copyReviewedPlugins(resources) {
+  const managed = path.join(root, "src/plugins/mixel");
+  await verifyMixelPlugin(managed);
+  const seed = path.join(resources, "plugins", MIXEL_PLUGIN_ID);
+  await cp(managed, seed, { recursive: true });
+  await verifyMixelPlugin(seed);
   const supplied = process.env.NEWGAMES_PUBLISHER_DIR?.trim();
   if (release && !supplied)
     throw new Error("Set NEWGAMES_PUBLISHER_DIR to the reviewed Publisher for a release build.");
@@ -322,7 +330,10 @@ async function copyReviewedPlugins(resources) {
 async function buildAll() {
   if (!devId) await rm(dist, { recursive: true, force: true });
   await mkdir(dist, { recursive: true });
-  const contexts = [...(await nodeContexts()), ...(await rendererContexts()), ...(await pageContexts())];
+  const resources = path.join(dist, "resources");
+  await buildLocalEnginePlugins(root, resources);
+  const enginePins = Object.fromEntries(await Promise.all(localEngineIds.map(async id => [id, await engineDigest(path.join(resources, "plugins", id))])));
+  const contexts = [...(await nodeContexts(enginePins)), ...(await rendererContexts()), ...(await pageContexts())];
   const bundledInputs = await runContexts(contexts);
   // Genex's multiplayer SDK, for template games that turn multiplayer on: built once, even in
   // watch mode, since node_modules does not change under a running build.
@@ -395,8 +406,8 @@ function buildTheme() {
 async function copyResources() {
   const resources = path.join(dist, "resources");
   await mkdir(resources, { recursive: true });
-  await vendorDeepSeek(root, resources, release);
   await stageMixelCraftPack(path.join(resources, "mixel-skills"));
+  await vendorDeepSeek(root, resources, release);
 
   // The agent-editable self, seeded into userData on first launch.
   await cp(path.join(root, "src/harness-seed"), path.join(resources, "harness-seed"), { recursive: true });
@@ -447,6 +458,7 @@ async function copyResources() {
   await cp(path.join(root, "src/harness-boot"), path.join(resources, "harness-boot"), { recursive: true });
   // The game template.
   await cp(path.join(root, "src/game-template"), path.join(resources, "game-template"), { recursive: true });
+  await cp(path.join(root, "src/mixel-templates"), path.join(resources, "mixel-templates"), { recursive: true });
 
   // Every library three.js vendors (copied below for games, two decoders for the Assets viewer)
   // has its license in THIRD-PARTY-NOTICES.md, which ships beside each copy.
@@ -498,7 +510,7 @@ async function copyResources() {
     recursive: true,
     filter: (source) => !source.endsWith("urls.txt"),
   });
-  // Bundled renderer media, including the Mixel mark and welcome backdrops.
+  // Bundled media (the Genex promo's video and poster, rendered from design/genex-promo-video).
   const mediaDir = path.join(root, "src/renderer/media");
   const bundledMediaDir = path.join(dist, "renderer/media");
   await cp(mediaDir, bundledMediaDir, {

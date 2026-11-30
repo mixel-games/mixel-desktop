@@ -88,7 +88,7 @@ const SECRETS_LOCKED = {
     "Secrets cannot be stored in this profile: Studio has no OS encryption here.",
   ),
   [SecretStorageIssue.NoKeyring]: t(
-    "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex.",
+    "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio.",
   ),
 } as const satisfies Record<SecretStorageIssue, string>;
 

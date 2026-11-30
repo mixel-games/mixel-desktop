@@ -34,6 +34,7 @@ import {
   shownName,
 } from "./labels.ts";
 import type { PluginsPage } from "./page.ts";
+import { useMixelNavigation } from "../../play/mixel-navigation.ts";
 import { CreditsShard } from "../../play/CreditsShard.tsx";
 import { signInToGenex } from "../../play/use-genex-sign-in.ts";
 
@@ -200,6 +201,11 @@ export function AccountStep({
   credits?: CreditsView | null;
 }): JSX.Element | null {
   const { manifest } = plugin;
+  const mixel = useMixelNavigation(s => manifest.id === "mixel" ? s.account : undefined);
+  if (mixel?.status === "connected" && !isOffList(plugin)) return (
+    <span className="extension-credits" data-analytics-mask><CreditsShard size={13} />
+      {ACCOUNT_WORDS.credits(NUMBER.format(mixel.credits))}</span>
+  );
   const account = manifest.account;
   if (!account || !plugin.enabled || isOffList(plugin)) return null;
   const name = shownName(plugin);

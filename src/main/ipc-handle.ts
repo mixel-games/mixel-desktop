@@ -41,6 +41,8 @@ export type IpcHandler<C extends StudioInvokeChannel> = (
 // never a plugin page or a game's frame.
 const STUDIO_UI_ONLY = [
   "studio:deepseek.key.",
+  "studio:mixel-account.",
+  "studio:mixel-library.",
   "studio:plugins.",
   "studio:mcp.",
   "studio:terminal.",

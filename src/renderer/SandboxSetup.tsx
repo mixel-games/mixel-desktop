@@ -99,13 +99,7 @@ const WINDOWS_CARD = {
   [WindowsStep.Failed]: WORDS.windows.failed,
 } satisfies Record<WindowsStep, { title: string; line: string }>;
 
-/** The installer's animation (forge's Squirrel `loadingGif`), so setup looks like the installer's next moment. */
-const INSTALLING_ANIMATION = { backgroundImage: "url(media/installing.gif)" } as const;
-
-/**
- * The installer's ripple animation filling the window, and a card at its bottom left with `title`
- * and what follows it: the Windows setup, start and start-failure screens.
- */
+/** Startup shares the first paint's artwork; recovery keeps the same backdrop and a scrollable action panel. */
 function AnimationCard({
   selector,
   titleId,
@@ -120,15 +114,15 @@ function AnimationCard({
   return (
     <div
       {...selector}
-      style={INSTALLING_ANIMATION}
-      className="relative h-full overflow-hidden bg-canvas bg-cover bg-center [image-rendering:pixelated]"
+      className="mixel-launch"
     >
       {/* The window has no title bar of its own: the top strip moves it, as the headers do. */}
       <div className="titlebar-drag absolute inset-x-0 top-0 h-12" />
+      <div className="mixel-launch-emblem" aria-hidden="true"><img src="./media/mixel-mark.png" alt="" /></div>
       <section
         aria-labelledby={titleId}
         aria-live="polite"
-        className="absolute right-6 bottom-8 left-6 flex max-w-[360px] flex-col gap-2 rounded-[14px] bg-surface px-5 py-[18px] shadow-raised [image-rendering:auto]"
+        className="mixel-launch-panel"
       >
         <h1 id={titleId} className="text-lg font-medium text-ink">
           {title}
@@ -175,9 +169,8 @@ function BootUpdate({ update, onUpdate }: UpdateOffer): JSX.Element | null {
 /** A Windows start before its studio opens: "Starting Genex" and the step it is on. */
 export function StartingCard({ step, update, onUpdate }: { step: StartStep } & UpdateOffer): JSX.Element {
   return (
-    <AnimationCard selector={{ "data-boot-starting": step }} titleId="boot-starting-title" title={WORDS.starting.title}>
-      <p className="text-ink-2">{WORDS.starting.line}</p>
-      <WorkingLine text={WORDS.starting.step[step]} />
+    <AnimationCard selector={{ "data-boot-starting": step }} titleId="boot-starting-title" title="Mixel Studio">
+      <p className="mixel-launch-stage">{WORDS.starting.step[step]}</p>
       <BootUpdate update={update} onUpdate={onUpdate} />
     </AnimationCard>
   );

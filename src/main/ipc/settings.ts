@@ -12,17 +12,19 @@ export interface SettingsIpcDeps {
   diagnostics(): Promise<string>;
   /** Check the dialog's payload and post the report (`main/feedback.ts`). */
   feedback(payload: unknown): Promise<void>;
+  feedbackAvailable(): Promise<boolean>;
   /** The license texts in the app's resources (`main/licenses.ts`). */
   licenses(): Promise<LicenseTexts>;
 }
 
 export function registerSettingsIpc(
   handle: IpcHandle,
-  { core, diagnostics, feedback, licenses }: SettingsIpcDeps,
+  { core, diagnostics, feedback, feedbackAvailable, licenses }: SettingsIpcDeps,
 ): void {
   handle("studio:settings", async () => core.settings);
   handle("studio:settings.set", async (payload) => core.updateSettings(payload));
   handle("studio:diagnostics", () => diagnostics());
   handle("studio:feedback.send", (payload) => feedback(payload));
+  handle("studio:feedback.available", feedbackAvailable);
   handle("studio:licenses", () => licenses());
 }

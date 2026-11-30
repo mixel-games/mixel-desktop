@@ -334,6 +334,8 @@ async function installFromIndex(ctx: PluginsContext, id: string, capabilities: s
 
 async function installSupplied(ctx: PluginsContext, id: string): Promise<void> {
   const { core, confirmInstall } = ctx;
+  const bundled = core.plugins.bundledManifest(id);
+  if (bundled) return installReviewed(ctx, id, [], core.plugins.list().find(plugin => plugin.manifest.id === id));
   if (id !== PUBLISHER_ID) throw new Error(REVIEW_REFUSAL);
   return installLocalPlugin(
     core.plugins,

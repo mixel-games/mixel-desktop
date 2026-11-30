@@ -73,6 +73,7 @@ import { cropImageFile, diffImageFiles, encodedImageStats, pairJpeg, resizeStill
 import { DEFAULT_SHOT_QUALITY, encodeStill, stillFit } from "./core/capture.ts";
 import {
   ATTACH_PROBE,
+  LIVE_PAGE_PROBE,
   GL_PROBE,
   PAGE_CAPTURE,
   PAGE_CAPTURE_TIMEOUT_MS,
@@ -165,6 +166,8 @@ export interface GamePreviewOptions {
   offscreen?: boolean;
   /** Live lookup for folders that don't sit under `gamesRoot`. */
   resolveRoot?: (project: string) => string;
+  /** Live identifies the unedited starter at navigation time, before the agent changes its files. */
+  isStarterPage?: (project: string, html: string) => Promise<boolean>;
   /** An agent's window: silent from the moment it is made. The user hears only the game on Live. */
   muted?: boolean;
   /** The app's default page-shim settings; a single `load` may override any of them. */
@@ -620,7 +623,7 @@ export class GamePreview {
       headers.set("Cache-Control", "no-store");
       if (isolated) for (const [name, value] of Object.entries(ISOLATION_HEADERS)) headers.set(name, value);
       const documentUrl = request?.url ?? `${SCHEME}://${project}/${relative}`;
-      const rewritten = await this.#rewriteDocument(response, relative, target, documentUrl, request);
+      const rewritten = await this.#rewriteDocument(response, relative, target, documentUrl, request, project);
       if (rewritten !== null) {
         // The body changed length; a stale content-length truncates the page.
         headers.delete("content-length");
@@ -642,7 +645,8 @@ export class GamePreview {
     relative: string,
     target: string,
     documentUrl: string,
-    request?: Request,
+    request: Request | undefined,
+    project: string,
   ): Promise<string | null> {
     const isEntry = this.#entryPath !== null && samePath(relative, this.#entryPath);
     const dest = request?.headers.get("sec-fetch-dest") ?? null;
@@ -662,10 +666,13 @@ export class GamePreview {
       return null;
     }
     const html = await response.text();
-    const result = rewriteGameHtml(html, { shim: this.#shimOptions(), documentUrl });
+    const starter = isEntry && relative === "index.html" && this.#rootOverride === null && project === this.#project &&
+      await this.options.isStarterPage?.(project, html);
+    const page = starter ? html.replace("<title>", '<title data-studio-empty-starter>') : html;
+    const result = rewriteGameHtml(page, { shim: this.#shimOptions(), documentUrl });
     for (const note of result.notes) this.#push({ at: Date.now(), level: "warning", message: note });
     if (isEntry) this.#reach = { reach: result.reach, hooked: result.hooked };
-    return result.injected ? result.html : html;
+    return result.injected ? result.html : page;
   }
 
   /**
@@ -1267,10 +1274,8 @@ export class GamePreview {
     };
     if (!wc || wc.isDestroyed()) return { ...base, navigating: false, page: null };
     if (this.#navigating || wc.isLoading()) return { ...base, navigating: true, page: null };
-    // `frameAsked`: the game has asked for a frame or run one; with a canvas and neither, it is still setting up.
-    const probe = `(() => { let state = null; try { const clock = window.__studioClock; const full = clock && clock.state ? clock.state() : null; const stats = clock && clock.stats ? clock.stats() : null; state = full ? { drawCalls: full.render ? full.render.drawCalls : null, canvas: document.querySelector("canvas") !== null, frameAsked: stats ? stats.pendingRaf > 0 || stats.frames > 0 : null } : null; } catch {} return { complete: document.readyState === "complete", resources: performance.getEntriesByType("resource").length, state }; })()`;
     const page = (await Promise.race([
-      this.evaluate(probe).catch(() => null),
+      this.evaluate(LIVE_PAGE_PROBE).catch(() => null),
       delay(LIVE_PROBE_MS, null),
     ])) as PreviewLiveStatus["page"];
     const answered = page !== null && typeof page === "object" && "complete" in page;

@@ -1,5 +1,14 @@
 import path from "node:path";
-import { PUBLISHER_ID, REVIEW_REFUSAL, reviewedCopyFilter, verifyReviewedPublisher } from "./reviewed-publisher.ts";
+import {
+  LEGACY_PUBLISHER_VERSION,
+  PUBLISHER_ID,
+  REVIEW_REFUSAL,
+  reviewedCopyFilter,
+  verifyLegacyPublisher,
+  verifyReviewedPublisher,
+} from "./reviewed-publisher.ts";
+import { isLocalEngine, verifyEngineRelease } from "./reviewed-engines.ts";
+import { MIXEL_PLUGIN_ID, verifyMixelPlugin } from "./reviewed-mixel.ts";
 import { constants, watch as watchPath } from "node:fs";
 import { mkdir, readFile, readdir, cp, rm, stat } from "node:fs/promises";
 import { createHash, randomUUID } from "node:crypto";
@@ -850,16 +859,28 @@ export class PluginRegistry {
   agentWritable: (directory: string) => Promise<boolean> = async () => false;
   #pendingReason = new Map<string, PluginChange["reason"]>();
   #tail: Promise<unknown> = Promise.resolve();
-  /** Enabled by the NewGames host before init; standalone substrate consumers retain their own policy. */
+  /** Enabled by the Mixel host before init; standalone substrate consumers retain their own policy. */
   reviewedPublisherOnly = false;
+  mixelService?: (method: string, args: unknown, signal: AbortSignal, binding?: PluginBinding) => Promise<unknown>;
+  reviewedPublisherRelease?: string;
   copyFilter(directory: string) {
     return this.reviewedPublisherOnly ? reviewedCopyFilter(directory) : packageCopyFilter(directory);
   }
   async verifySupply(directory: string) {
     if (this.reviewedPublisherOnly) await verifyReviewedPublisher(directory);
   }
-  async #verifyRecord(id: string, p: Installed) {
+  async #verifySeed(id: string, directory: string) {
+    if (id === MIXEL_PLUGIN_ID) await verifyMixelPlugin(directory);
+    else await verifyEngineRelease(id, directory);
+  }
+  async #verifyRecord(id: string, p: Installed, verify = verifyReviewedPublisher) {
     if (!this.reviewedPublisherOnly) return;
+    if ((id === MIXEL_PLUGIN_ID || isLocalEngine(id)) && this.#owned(p.directory) && p.source === PluginSourceKind.Bundled && p.origin?.kind === PluginSourceKind.Bundled) {
+      await this.#verifySeed(id, p.directory);
+      const manifest = validateManifest(JSON.parse(await readFile(path.join(p.directory, "plugin.json"), "utf8")));
+      if (canonicalManifest(p.manifest) !== canonicalManifest(manifest)) throw new Error(REVIEW_REFUSAL);
+      return;
+    }
     if (
       !this.#owned(p.directory) ||
       id !== PUBLISHER_ID ||
@@ -867,7 +888,7 @@ export class PluginRegistry {
       p.origin?.kind !== PluginSourceKind.Local
     )
       throw new Error(REVIEW_REFUSAL);
-    await this.verifySupply(p.directory);
+    await verify(p.directory);
     const manifest = validateManifest(JSON.parse(await readFile(path.join(p.directory, "plugin.json"), "utf8")));
     if (canonicalManifest(p.manifest) !== canonicalManifest(manifest)) throw new Error(REVIEW_REFUSAL);
   }
@@ -1060,14 +1081,33 @@ export class PluginRegistry {
       Installed
     >;
   }
+  /** Carry over an already reviewed install's approval, account and storage when only its brand changes. */
+  async #updateReviewedPublisher(id: string, record: Installed): Promise<Installed> {
+    const release = this.reviewedPublisherRelease;
+    const legacy = id === PUBLISHER_ID && record.manifest.version === LEGACY_PUBLISHER_VERSION;
+    if (!release || !this.reviewedPublisherOnly || !legacy) return record;
+    await this.#verifyRecord(id, record, verifyLegacyPublisher);
+    await this.verifySupply(release);
+    const manifest = await inspectForInstall(release);
+    const directory = await this.#stage(release, manifest, false);
+    const origin = { kind: PluginSourceKind.Local, directory: release } as const;
+    return { ...record, directory, manifest, origin, identity: pluginIdentity(manifest, origin) };
+  }
   /** One saved install record, checked again; a record that fails is kept disabled with its error. */
   async #loadInstalled(id: string, p: Installed) {
     try {
       const manifest = validateManifest(p.manifest);
       if (id !== manifest.id) throw new Error(MESSAGE.IdentityMismatch);
-      const record = { ...p, manifest, directory: this.#relocated(id, p.directory) };
+      let record = { ...p, manifest, directory: this.#relocated(id, p.directory) };
       if (!record.removed) {
-        await this.#verifyRecord(id, record);
+        record = await this.#updateReviewedPublisher(id, record);
+        // A new host can ship a rebuilt editor helper at the same manifest version.
+        // Re-seed a missing or superseded profile copy from the pinned package, preserving its switch.
+        if (this.reviewedPublisherOnly && isLocalEngine(id) && record.source === PluginSourceKind.Bundled &&
+            record.origin?.kind === PluginSourceKind.Bundled && this.#owned(record.directory)) {
+          try { await this.#verifyRecord(id, record); }
+          catch { this.#lostSeedCopies.set(id, record); return; }
+        } else await this.#verifyRecord(id, record);
         if (!this.#owned(record.directory)) throw new Error(MESSAGE.OutsideStorage);
         if (!(await isDirectory(record.directory))) {
           // Older builds refused such a record, then swept the copy it named; a seed can be copied again.
@@ -1091,9 +1131,12 @@ export class PluginRegistry {
   async #installSeeds() {
     const bundled: PluginSource = { kind: PluginSourceKind.Bundled };
     for (const name of await readdir(this.seeds).catch(() => [])) {
+      if (this.reviewedPublisherOnly && name !== MIXEL_PLUGIN_ID && !isLocalEngine(name)) continue;
       const directory = path.join(this.seeds, name);
+      if (this.reviewedPublisherOnly) await this.#verifySeed(name, directory);
       const manifest = validateManifest(JSON.parse(await readFile(path.join(directory, "plugin.json"), "utf8")));
       const id = manifest.id;
+      if (this.reviewedPublisherOnly && id !== name) throw new Error(REVIEW_REFUSAL);
       this.#seedManifests.set(id, manifest);
       this.#seedDirectories.set(id, directory);
       const installed = this.#installed.get(id);
@@ -1184,7 +1227,7 @@ export class PluginRegistry {
     await this.#applyPending();
     await atomicWriteJson(path.join(this.root, "pending.json"), {});
     step(PluginInitStep.Pending);
-    if (!this.reviewedPublisherOnly) await this.#installSeeds();
+    await this.#installSeeds();
     await this.#save();
     step(PluginInitStep.Saved);
     await this.#sweep();
@@ -1246,6 +1289,7 @@ export class PluginRegistry {
    * from GitHub, the index or a local folder never takes one over, with its storage and account.
    */
   assertInstallable(manifest: Pick<PluginManifest, "id">, origin: PluginSource) {
+    if (this.reviewedPublisherOnly && (manifest.id === MIXEL_PLUGIN_ID || isLocalEngine(manifest.id)) && origin.kind === PluginSourceKind.Bundled) return;
     if (this.reviewedPublisherOnly && (manifest.id !== PUBLISHER_ID || origin.kind !== PluginSourceKind.Local))
       throw new Error(REVIEW_REFUSAL);
     const fromStudio = origin.kind === PluginSourceKind.Bundled || origin.kind === PluginSourceKind.Catalog;
@@ -1877,8 +1921,11 @@ export class PluginRegistry {
     scan?: PluginScan,
     reason?: PluginChange["reason"],
   ) {
-    if (this.reviewedPublisherOnly && source !== PluginSourceKind.Local) throw new Error(REVIEW_REFUSAL);
-    await this.verifySupply(directory);
+    const id = path.basename(directory);
+    const mixelSeed = this.reviewedPublisherOnly && source === PluginSourceKind.Bundled && (id === MIXEL_PLUGIN_ID || isLocalEngine(id)) && directory === path.join(this.seeds, id);
+    if (this.reviewedPublisherOnly && source !== PluginSourceKind.Local && !mixelSeed) throw new Error(REVIEW_REFUSAL);
+    if (mixelSeed) await this.#verifySeed(id, directory);
+    else await this.verifySupply(directory);
     const manifest = await inspectForInstall(directory),
       previous = this.#installed.get(manifest.id);
     const recorded = origin ?? recordedOrigin(source, directory);
@@ -1926,17 +1973,19 @@ export class PluginRegistry {
     const destination = path.join(this.#packages(), manifest.id, `${manifest.version}-${randomUUID()}`);
     await mkdir(path.dirname(destination), { recursive: true });
     try {
+      const bundled = this.#isSeed(directory);
       const packaged = this.copyFilter(directory);
       // A bundled plugin restored from its seed leaves its dependencies there, as a first launch does.
-      const fromSeed = this.#isSeed(directory) ? withoutSeedDependencies(directory) : () => true;
+      const fromSeed = bundled ? withoutSeedDependencies(directory) : () => true;
       await cp(directory, destination, {
         recursive: true,
         errorOnExist: true,
         force: false,
-        filter: (source) => packaged(source) && fromSeed(source),
+        filter: this.reviewedPublisherOnly && bundled ? fromSeed : (source) => packaged(source) && fromSeed(source),
         mode: constants.COPYFILE_FICLONE,
       });
-      await this.verifySupply(destination);
+      if (this.reviewedPublisherOnly && bundled) await this.#verifySeed(manifest.id, destination);
+      else await this.verifySupply(destination);
       await inspectForInstall(destination);
     } catch (e) {
       await rm(destination, { recursive: true, force: true });
@@ -2175,6 +2224,11 @@ export class PluginRegistry {
     return async (method, args, binding, invocation) => {
       this.#running(id);
       this.#assertAccountAccess(id, p, method, invocation);
+      if (id === MIXEL_PLUGIN_ID && p.source === PluginSourceKind.Bundled && this.reviewedPublisherOnly &&
+          this.mixelService && (method === "mixel.models" || method === "mixel.games" ||
+            (method === "mixel.edit" && invocation.method === "tool" && invocation.name === "edit" && binding?.threadId && !binding.hook && !binding.observe))) {
+        return this.mixelService(method, args, invocation.signal, binding);
+      }
       if (isNativeService(method)) return this.#nativeCall(p, method, args, binding, invocation);
       if (method === PluginService.SettingsRead) return this.settings(id);
       if (method === PluginService.StorageRoot) return this.service(id, method, args, binding);

@@ -274,12 +274,12 @@ test("a handshake from a browser, another host or a broken client is refused bef
   await server.close();
 });
 
-/** The observed Roblox Studio upgrade headers in order, replayed with synthetic identifiers. */
+/** Roblox Studio's own upgrade request, recorded: its headers in order, and no Origin among them. */
 const STUDIO_HANDSHAKE = JSON.parse(
   await readFile(path.resolve(import.meta.dirname, "../fixtures/roblox-studio/studio-handshake.json"), "utf8"),
 ) as { path: string; headers: Array<[string, string]> };
 
-/** Replay the Studio handshake at `port`, with `extra` headers after its own. */
+/** Studio's recorded request sent byte for byte to `port`, with `extra` headers after its own. */
 async function studioHandshake(port: number, extra: Array<[string, string]> = []) {
   const socket: Socket = connect(port, "127.0.0.1");
   await new Promise<void>((resolve) => socket.once("connect", () => resolve()));
@@ -296,7 +296,7 @@ async function studioHandshake(port: number, extra: Array<[string, string]> = []
   return { socket, response: received.slice(0, received.indexOf("\r\n\r\n")) };
 }
 
-test("the Roblox Studio header layout is accepted without Origin, and any Origin is refused", async (t) => {
+test("Roblox Studio's own handshake, as recorded, is accepted: it carries no Origin, and any Origin is refused", async (t) => {
   assert.equal(
     STUDIO_HANDSHAKE.headers.some(([name]) => name.toLowerCase() === "origin"),
     false,

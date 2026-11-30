@@ -38,6 +38,7 @@ export const EngineId = {
   ClaudeCode: "claude-code",
   Codex: "codex",
   DeepSeekHarness: "deepseek-harness",
+  Mixel: "mixel",
   Bonsai: "bonsai",
   Ollama: "ollama",
   OpenCode: "opencode",
@@ -67,6 +68,7 @@ const SESSION_ENGINES: readonly string[] = [
   EngineId.Cursor,
   EngineId.Antigravity,
   EngineId.Genex,
+  EngineId.Mixel,
 ];
 
 /** Session engines: the delegated ones, and the others that hold a session (`SESSION_ENGINES`). */
@@ -126,6 +128,7 @@ export const ENGINE_LABELS: Record<string, string> = {
   [EngineId.Cursor]: "Cursor",
   [EngineId.Antigravity]: "Antigravity",
   [EngineId.Genex]: "Genex",
+  [EngineId.Mixel]: "Mixel",
 };
 
 /** "Claude Code", "Codex", or the id itself for an engine nobody named. */

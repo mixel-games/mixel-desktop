@@ -81,7 +81,7 @@ import {
   SESSION_MARKER_WAIT_MS,
   type SessionBegun,
 } from "./session-marker.ts";
-import { createBootGate, type SetupLeave, startStepAfter } from "./boot-gate.ts";
+import { agentsStartTracker, createBootGate, type SetupLeave, startStepAfter } from "./boot-gate.ts";
 import {
   activateChatFixture,
   DevProviders,
@@ -119,7 +119,7 @@ import { UpdateAction, UpdateCheckStatus, type UpdateFailedNote, UpdateFailure }
 import { gatedHostTool, type GenexStand, launchStand } from "./core/genex-cli.ts";
 import { normalGamesElsewhere, normalGamesFolder } from "./core/never-touch-list.ts";
 import { diagnosticsText, gatherDiagnostics } from "./diagnostics.ts";
-import { type FeedbackSources, sendProductFeedback } from "./feedback.ts";
+import { feedbackAvailable, type FeedbackSources, sendProductFeedback } from "./feedback.ts";
 import { renderGameCover } from "./game-cover-renderer.ts";
 import { createIpcHandle, pushToRenderer } from "./ipc-handle.ts";
 import { registerBootIpc } from "./ipc/boot.ts";
@@ -144,6 +144,11 @@ import { type PlayIpcDeps, registerPlayIpc } from "./ipc/play.ts";
 import { registerAiBudgetIpc } from "./ipc/play-ai-budget.ts";
 import { registerStoreIpc, type StoreIpcDeps } from "./ipc/store.ts";
 import { registerGenexAccountIpc } from "./ipc/genex-account.ts";
+import { mixelCreationModels, mixelWorkshop, workshopSession } from "./core/mixel-workshop.ts";
+import { editMixelProject } from "./core/mixel-paid-edit.ts";
+import type { PluginBinding } from "../shared/plugins.ts";
+import { mixelLibrary } from "./core/mixel-library.ts";
+import { registerMixelWorkshopIpc } from "./ipc/mixel-workshop.ts";
 import {
   createGenexAccount,
   type GenexAccount,
@@ -700,6 +705,8 @@ const bootGate = createBootGate(
       }
     : {},
 );
+/** How far the agents' start has got, so one that fails says where (`agents_start_failed`). */
+const agentsStart = agentsStartTracker();
 /** The Windows and Linux window controls, in the theme's colours the renderer last sent. */
 const windowControls = windowControlsPainter(process.platform);
 // `keepAwake.held` doubles as the run-active signal for close/quit below.
@@ -1012,9 +1019,43 @@ async function createCore(userData: string): Promise<StudioCore> {
   // Smoke runs keep everything under their throwaway userData.
   const launch = launchCoreOptions();
   const deepSeekRuntime = await deepSeekRuntimeForBuild();
+  const activeMixelEdits=new Set<string>();
   const studio: StudioCore = new StudioCore({
-    reviewedPublisherOnly: true,
     mixelCraftRoot: path.join(resources, "mixel-skills"),
+    reviewedPublisherOnly: true,
+    ...(!fixtureNativePolicy && !isSelfTest ? { mixelPluginService: async (method: string, args: unknown, signal: AbortSignal, binding?: PluginBinding) => {
+      signal.throwIfAborted();
+      if (method === "mixel.models") return mixelCreationModels(signal);
+      if (method === "mixel.edit") {
+        if (!binding) throw new Error("请从当前工程的聊天窗口发送消息。");
+        await studio.assertMixelEdit(binding,false);
+        const checkWritable = async () => {
+          await studio.assertMixelEdit(binding);
+          if (!deepSeekRuntime.deepSeekRuntime || !deepSeekRuntime.deepSeekRuntimeCheck) throw new Error("此版本缺少 Windows 工程写入支持。");
+        };
+        const thread=binding.threadId!;
+        if(activeMixelEdits.has(thread))throw Error("当前聊天已有一轮托管修改正在进行。");
+        activeMixelEdits.add(thread);
+        try {
+          return await editMixelProject(binding.directory, args, signal, checkWritable, async input => {
+            await checkWritable();
+            await deepSeekRuntime.deepSeekRuntimeCheck!();
+            const module = await import(pathToFileURL(path.join(deepSeekRuntime.deepSeekRuntime!,"windows-commit.mjs")).href);
+            await module.commitGameBytes(input);
+          }, {
+            checkChat: () => studio.assertMixelEdit(binding,false),
+            thread,
+            messageId: () => studio.mixelMessageId(binding),
+            prepare: () => studio.prepareMixelNativeTurn(binding, signal),
+          });
+        } finally {activeMixelEdits.delete(thread);}
+      }
+      const query = args && typeof args === "object" ? Reflect.get(args, "query") : undefined;
+      if (method !== "mixel.games" || typeof query !== "string" || query.length > 100 || !query.trim())
+        throw new Error("Invalid Mixel game search.");
+      const catalog = await mixelLibrary(() => null).catalog({ query, category: "", offset: 0 }, signal);
+      return { games: catalog.games.map(({ id, title, creator }) => ({ id, title, creator })) };
+    } } : {}),
     studioProvidersOnly: true,
     ...deepSeekRuntime,
     ...(process.platform === "win32"
@@ -1082,6 +1123,7 @@ async function createCore(userData: string): Promise<StudioCore> {
       studioLog.write("main", `start: ${step} at ${Math.round(performance.now())} ms`);
       const next = startStepAfter(step);
       if (next) bootGate.progress(next);
+      agentsStart.mark(step);
     },
     onUiEvent: pushUiEvent,
     onAutoResumePending: (pending) => (pending ? resumeAwake.hold() : resumeAwake.release()),
@@ -1262,6 +1304,7 @@ function attachPreviews(studio: StudioCore, win: BrowserWindow): void {
     gamesRoot: studio.layout.gamesRoot,
     vendorDir: path.join(resources, "vendor"),
     resolveRoot: (name) => studio.games.dirFor(name),
+    isStarterPage: (project, html) => studio.games.isStarterPage(project, html),
     // Live alone asks the person for a game's microphone; agents' windows never do.
     microphone: {
       ask: (project) => studio.previewMic.ask(project),
@@ -2253,6 +2296,9 @@ async function diagnosticsReport(studio: StudioCore): Promise<string> {
   );
 }
 
+const feedbackFetch: typeof fetch = (url, init) => productIdentity.genexWorkspaceEnabled
+  ? fetch(url, init) : workshopSession().fetch(url instanceof URL ? url.href : url, init);
+
 /** Send feedback's report: this build and OS, the diagnostics report and the open chat's newest events. */
 function feedbackSources(studio: StudioCore): FeedbackSources {
   return {
@@ -2261,7 +2307,7 @@ function feedbackSources(studio: StudioCore): FeedbackSources {
     home: app.getPath("home"),
     diagnostics: () => diagnosticsReport(studio),
     chatEvents: (threadId, count) => studio.store.listEvents(threadId, { limit: count, tail: true }),
-    fetch,
+    fetch: feedbackFetch,
   };
 }
 
@@ -2290,7 +2336,7 @@ function bootFeedbackSources(): FeedbackSources {
     home: app.getPath("home"),
     diagnostics,
     chatEvents: async () => [],
-    fetch,
+    fetch: feedbackFetch,
   };
 }
 
@@ -2517,6 +2563,7 @@ function registerIpc(studio: StudioCore, engines: EngineBoot): void {
     core: studio,
     diagnostics: () => diagnosticsReport(studio),
     feedback: (payload) => sendProductFeedback(payload, () => feedbackSources(studio)),
+    feedbackAvailable: () => feedbackAvailable(feedbackFetch),
     licenses: () => readLicenseTexts(resources),
   });
   registerRunSharingIpc(handle, { sharing: runSharing });
@@ -2542,6 +2589,7 @@ function registerIpc(studio: StudioCore, engines: EngineBoot): void {
   registerProjectsIpc(handle, { core: studio, window: () => window, gamesRootLabel, web: playOrigin.web });
   registerDataFolderIpc(handle, dataFolderIpc(studio));
   registerGenexAccountIpc(handle, { account: genexAccountFor(studio), web: playOrigin.web });
+  registerMixelWorkshopIpc(handle, mixelWorkshop(), mixelLibrary(() => window));
   registerPlayIpc(handle, playIpcDeps(studio));
   registerAiBudgetIpc(handle, { budget: playAiBudgetFor(studio) });
   registerStoreIpc(handle, { ...storeFor(studio), coin: plateCoinFor(studio), local: studio.localItems });
@@ -3331,11 +3379,13 @@ async function openFixtureGame(studio: StudioCore, win: BrowserWindow, project: 
 async function startHarness(studio: StudioCore): Promise<boolean> {
   try {
     // start() already rewinds a self that cannot boot and retries; this is what is left after that.
+    agentsStart.begin();
     await studio.start();
     return true;
   } catch (err) {
     if (dev || isSmoke) throw err;
     await agentsNotStarted(err, async () => {
+      agentsStart.begin();
       await studio.start();
       announceReady(userDataRoot);
     });
@@ -3393,9 +3443,10 @@ function showAgentsFailure(
   retry: () => Promise<void>,
   failureCode: BootFailureCode = BootFailure.HarnessFailed,
 ): void {
-  studioLog.write("main", `harness would not start: ${failure}`);
+  const stage = agentsStart.stage;
+  studioLog.write("main", `harness would not start (${stage}): ${failure}`);
   bootGate.agentsFailed(failure, retry, failureCode);
-  pushUiEvent({ type: UiEvent.HarnessStartFailed, payload: { failure, failureCode } });
+  pushUiEvent({ type: UiEvent.HarnessStartFailed, payload: { failure, failureCode, stage } });
 }
 
 /** The developer runtime, once the renderer shows its threads. */

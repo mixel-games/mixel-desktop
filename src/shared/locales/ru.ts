@@ -2,6 +2,20 @@
 import type { LocaleCatalog } from "./messages.ts";
 
 export default {
+  "Setting up {product}": "Настраиваем {product}",
+  "{product} needs your OK to set up": "{product} нужно твоё разрешение для настройки",
+  "Windows wouldn’t start {product}’s protected space.": "Windows не запустила защищённое пространство {product}.",
+  "{product}’s protected space needs an update": "Защищённому пространству {product} нужно обновление",
+  "Windows doesn’t let {product}’s agents sign in on this PC. Set up allows it.": "Windows не даёт агентам {product} войти в систему на этом компьютере. «Настроить» это разрешит.",
+  "Starting {product}": "Запускаем {product}",
+  "Moving your {product} files": "Переносим файлы {product}",
+  "To {folder}. {product} reopens when it’s done.": "В {folder}. {product} снова откроется, когда закончит.",
+  "{product} couldn’t finish moving its files": "Не удалось до конца перенести файлы {product}",
+  "{product} can’t find its files": "{product} не может найти свои файлы",
+  "{product} couldn’t start": "Не удалось запустить {product}",
+  "The part of {product} that runs your agents didn’t start.": "Часть {product}, которая запускает твоих агентов, не запустилась.",
+  "{product} {version} is ready and may fix this.": "{product} {version} готов и, возможно, это исправит.",
+  "A new version of {product} is ready and may fix this.": "Новая версия {product} готова и, возможно, это исправит.",
   "Allow full access": "Разрешить полный доступ",
   "Full access": "Полный доступ",
   "Edit this project": "Изменения в проекте",
@@ -36,9 +50,9 @@ export default {
   "Feedback is unavailable in this build.": "В этой сборке нельзя отправить отзыв.",
   "Install the reviewed Publisher included with this build, then turn it on.":
     "Установите проверенный Publisher из этой сборки, затем включите его.",
-  "Manage your NewGames account in your browser.": "Управляй аккаунтом NewGames в браузере.",
-  "Open a Web game and choose NewGames in its toolbar. Connect your account, prepare an export, then upload a private candidate.":
-    "Открой веб-игру и выбери NewGames на панели инструментов. Подключи аккаунт, подготовь экспорт и загрузи закрытую версию для проверки.",
+  "Manage your Mixel account in your browser.": "Управляй аккаунтом Mixel в браузере.",
+  "Open a Web game and choose Mixel in its toolbar. Connect your account, prepare an export, then upload a private candidate.":
+    "Открой веб-игру и выбери Mixel на панели инструментов. Подключи аккаунт, подготовь экспорт и загрузи закрытую версию для проверки.",
   "Open account": "Открыть аккаунт",
   "Request review when your private preview is ready.": "Запроси проверку, когда закрытая версия будет готова.",
   "Set up publishing": "Настроить публикацию",
@@ -1496,7 +1510,7 @@ export default {
   "Fit every asset": "Показать все ассеты",
   "Fit everything": "Вписать всё",
   "Tidy up": "Навести порядок",
-  "Genex is drawing": "Genex рисует",
+  "Mixel Studio is drawing": "Mixel Studio рисует",
   "You pay for what it uses from your Genex credits, up to this limit.":
     "Ты платишь кредитами Genex за то, что игра использует, не больше этого лимита.",
   "Your own {plan} plan answers your next Play in Unreal, on this computer. No Genex credits are spent; your plan's limits apply, answers come slower, and voices stay practice.":
@@ -1610,7 +1624,7 @@ export default {
   "Genex account": "Аккаунт Genex",
   "Genex adds the starter's missing files and keeps every file that is there":
     "Genex добавит недостающие файлы стартового шаблона и сохранит всё, что уже есть",
-  "Genex already keeps its files there.": "Genex уже хранит свои файлы там.",
+  "Mixel Studio already keeps its files there.": "Mixel Studio уже хранит свои файлы там.",
   "Genex answered with something Studio can’t read.": "Genex прислал ответ, который Studio не может прочитать.",
   "Genex authorization expired. Reconnect the Genex plugin before uploading.":
     "Авторизация Genex истекла. Подключи плагин Genex заново перед загрузкой.",
@@ -1625,8 +1639,8 @@ export default {
   "Genex can't read {file} as Roblox Studio's settings, so it changes no settings file. Turn Studio's MCP server on in Studio: {clicks}.":
     "Genex не может прочитать {file} как настройки Roblox Studio, поэтому не меняет файлы настроек. Включи MCP-сервер в самом Studio: {clicks}.",
   "Genex can't save a new project in that folder.": "Genex не может сохранить новый проект в этой папке.",
-  "Genex can't see app windows yet: allow {panes} for Genex in System Settings.":
-    "Genex пока не видит окна приложений: в «Системных настройках» включи для Genex {panes}.",
+  "Mixel Studio can't see app windows yet: allow {panes} for Mixel Studio in System Settings.":
+    "Mixel Studio пока не видит окна приложений: в «Системных настройках» включи для Mixel Studio {panes}.",
   "Genex can't take back this project's set-up here, so the link stays.":
     "Genex не может отменить здесь настройку этого проекта, поэтому связь остаётся.",
   "Genex can’t find its files": "Genex не может найти свои файлы",
@@ -1646,7 +1660,7 @@ export default {
   "Genex couldn't tell whether {app} was free, so the newer version didn't come back. Try again in a moment.":
     "{app}: Genex не удалось понять, свободно ли приложение, поэтому новая версия не вернулась. Попробуй снова чуть позже.",
   "Genex couldn’t finish moving its files": "Не удалось до конца перенести файлы Genex",
-  "Genex couldn’t make that folder private to you.": "Genex не удалось сделать эту папку доступной только тебе.",
+  "Mixel Studio couldn’t make that folder private to you.": "Mixel Studio не удалось сделать эту папку доступной только тебе.",
   "Genex couldn’t read that picture. Try another.": "Genex не может прочитать эту картинку. Попробуй другую.",
   "Genex couldn’t start": "Не удалось запустить Genex",
   "Genex couldn’t take the deletion right now. Nothing was deleted; try again later.":
@@ -2052,8 +2066,8 @@ export default {
   "It merges into your build when the lead integrates this part.":
     "Попадёт в твою сборку, когда главный агент добавит эту часть.",
   "It needs macOS {version} or later.": "Нужна macOS {version} или новее.",
-  "It never uses password managers, Windows Settings, password prompts or Genex.":
-    "Агент никогда не трогает менеджеры паролей, «Параметры» Windows, окна ввода пароля и Genex.",
+  "It never uses password managers, Windows Settings, password prompts or Mixel Studio.":
+    "Агент никогда не трогает менеджеры паролей, «Параметры» Windows, окна ввода пароля и Mixel Studio.",
   "It ran into an error": "Произошла ошибка",
   "It runs at Genex's moments: {steps}; those steps don't ask you first.":
     "Он срабатывает в определённые моменты работы Genex: {steps}; в эти моменты он тебя не спрашивает.",
@@ -2352,7 +2366,7 @@ export default {
   "Move {size} to {folder}?": "Перенести {size} в {folder}?",
   Moved: "Движение мыши",
   "Moved {actor}": "Перемещён {actor}",
-  "Moving Genex’s files isn’t available here.": "Перенос файлов Genex здесь недоступен.",
+  "Moving Mixel Studio’s files isn’t available here.": "Перенос файлов Mixel Studio здесь недоступен.",
   "Moving the mouse": "Двигает мышь",
   "Moving your Genex files": "Переносим файлы Genex",
   "Moving {actor}": "Перемещает {actor}",
@@ -2466,8 +2480,8 @@ export default {
   "No such account: {account}": "Нет такого аккаунта: {account}",
   "No supported UI colors found. Choose a Genex token file or a VS Code color theme.":
     "Подходящих цветов интерфейса не найдено. Выбери файл токенов Genex или цветовую тему VS Code.",
-  "No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex.":
-    "Нет разблокированной системной связки ключей. Запусти GNOME Keyring или KWallet, разблокируй хранилище и перезапусти Genex.",
+  "No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio.":
+    "Нет разблокированной системной связки ключей. Запусти GNOME Keyring или KWallet, разблокируй хранилище и перезапусти Mixel Studio.",
   "Nobody answered": "Никто не ответил",
   "Nobody else has this one.": "Такого больше ни у кого нет.",
   "Nobody named “{query}”.": "Никого с именем «{query}».",
@@ -2827,8 +2841,8 @@ export default {
   Physics: "Физика",
   "Pick a drive inside this computer, not a USB stick.": "Выбери диск внутри этого компьютера, а не USB-флешку.",
   "Pick a folder on this computer, not on a network drive.": "Выбери папку на этом компьютере, а не на сетевом диске.",
-  "Pick a folder outside Genex’s files, your games and Genex’s install.":
-    "Выбери папку вне файлов Genex, твоих игр и папки установки Genex.",
+  "Pick a folder outside Mixel Studio’s files, your games and Mixel Studio’s install.":
+    "Выбери папку вне файлов Mixel Studio, твоих игр и папки установки Mixel Studio.",
   "Pick a picture under 40 MB.": "Выбери картинку меньше 40 МБ.",
   "Pick a picture. It’s cropped to 16:9, like every cover.": "Выбери картинку. Её обрежут до 16:9, как и все обложки.",
   "Pick an empty folder or a drive. Genex makes a Genex folder in one that has files.":
@@ -3345,8 +3359,8 @@ export default {
     "В этом профиле нельзя хранить секреты: доступ к учётным данным системы выключен.",
   "Secrets cannot be stored in this profile: Studio has no OS encryption here.":
     "В этом профиле нельзя хранить секреты: здесь у Studio нет системного шифрования.",
-  "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex.":
-    "Секреты негде хранить: нет разблокированной системной связки ключей. Запусти GNOME Keyring или KWallet, разблокируй её и перезапусти Genex.",
+  "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio.":
+    "Секреты негде хранить: нет разблокированной системной связки ключей. Запусти GNOME Keyring или KWallet, разблокируй её и перезапусти Mixel Studio.",
   "See in Harness": "Открыть в Harness",
   "See it": "Посмотреть",
   "See the exact edit": "Показать точную правку",
@@ -3396,8 +3410,8 @@ export default {
   "Set up this game's Unity project": "Настрой проект Unity для этой игры",
   "Set up {name} for Genex.": "Настроить проект {name} для Genex.",
   "Set up {project} after it ends.": "Настрой проект {project}, когда Loop закончится.",
-  "Set up {project} for Genex · {game} now builds in {engine}":
-    "Проект {project} настроен для Genex · {game} теперь собирается в {engine}",
+  "Set up {project} for Mixel Studio · {game} now builds in {engine}":
+    "Проект {project} настроен для Mixel Studio · {game} теперь собирается в {engine}",
   "Set {setting}": "Указать {setting}",
   "Setting Roblox Studio up for Genex.": "Roblox Studio настраивается для Genex.",
   "Setting the route": "Задаёт маршрут",
@@ -3764,7 +3778,7 @@ export default {
   "That file isn’t on this computer any more.": "Этого файла больше нет на компьютере.",
   "That folder already has files. Pick an empty one.": "В этой папке уже есть файлы. Выбери пустую.",
   "That folder is no longer there. Choose another one.": "Этой папки больше нет. Выбери другую.",
-  "That folder was gone when Genex restarted.": "Когда Genex перезапустился, этой папки уже не было.",
+  "That folder was gone when Mixel Studio restarted.": "Когда Mixel Studio перезапустился, этой папки уже не было.",
   "That isn't a server address. Enter one like http://127.0.0.1:5000/v1.":
     "Это не адрес сервера. Введи что-то вроде http://127.0.0.1:5000/v1.",
   "That isn’t a link to a GitHub repository.": "Это не ссылка на репозиторий GitHub.",
@@ -4026,8 +4040,8 @@ export default {
     "Друг откроет страницу загрузки Genex с карточкой от тебя. Ты получишь {count, plural, one {# кредит} few {# кредита} many {# кредитов} other {# кредита}}, когда друг сделает первую игру.",
   "They preferred the build before it.": "Им больше понравилась предыдущая сборка.",
   "They preferred this build to the one before it.": "Эта сборка понравилась им больше предыдущей.",
-  "They run in Genex’s sandbox and can’t change your other games.":
-    "Они выполняются в песочнице Genex и не могут изменить другие твои игры.",
+  "They run in Mixel Studio’s sandbox and can’t change your other games.":
+    "Они выполняются в песочнице Mixel Studio и не могут изменить другие твои игры.",
   "They’re in {folder}. Connect that drive, then try again.":
     "Файлы лежат в {folder}. Подключи этот диск и попробуй снова.",
   Thinking: "Думает",
@@ -4328,11 +4342,11 @@ export default {
   "Undo this change": "Отменить это изменение",
   Undone: "Отменено",
   "Undone because {reason}.": "Отменено: {reason}.",
-  "Undone. {game} builds in {engine} again, and {project} is no longer set up for Genex.":
-    "Отменено. {game} снова собирается в {engine}, а проект {project} больше не настроен для Genex.",
+  "Undone. {game} builds in {engine} again, and {project} is no longer set up for Mixel Studio.":
+    "Отменено. {game} снова собирается в {engine}, а проект {project} больше не настроен для Mixel Studio.",
   "Undone. {game} builds in {engine} again.": "Отменено. {game} снова собирается в {engine}.",
-  "Undone. {game} is a web game again, and {project} is no longer set up for Genex.":
-    "Отменено. {game} снова веб-игра, а проект {project} больше не настроен для Genex.",
+  "Undone. {game} is a web game again, and {project} is no longer set up for Mixel Studio.":
+    "Отменено. {game} снова веб-игра, а проект {project} больше не настроен для Mixel Studio.",
   "Undone. {game} is a web game again.": "Отменено. {game} снова веб-игра.",
   "Unexpected authorization URL": "Неожиданный URL авторизации",
   "Unity 6 isn't installed: see how to get it": "Unity 6 не установлен: посмотри, как его получить",
@@ -4577,7 +4591,7 @@ export default {
   "What's missing: {task}": "Чего не хватает: {task}",
   "When a session limit resets, a while after a model provider’s outage, or when Studio’s loop restarts, a paused build picks up where it left off, up to twice per build. A build you stop stays stopped, and one paused on a sign-in waits for you.":
     "Когда сбрасывается лимит сессии, через какое-то время после сбоя провайдера моделей или когда перезапускается цикл Studio, приостановленная сборка продолжается с того же места — до двух раз за сборку. Остановленная тобой сборка так и останется остановленной, а сборка, которой нужен вход, дождётся тебя.",
-  "Where Genex keeps its files": "Где Genex хранит свои файлы",
+  "Where Mixel Studio keeps its files": "Где Mixel Studio хранит свои файлы",
   "Where the server runs": "Где работает сервер",
   "Where this game is saved": "Где хранится эта игра",
   "Where this game is saved: {folder}": "Где хранится эта игра: {folder}",
@@ -5112,7 +5126,7 @@ export default {
   "stopped background work": "остановил фоновую задачу",
   "stopped by the lead": "остановлено главным агентом",
   "stopped by the lead — {why}": "остановлено главным агентом — {why}",
-  "stopped when Genex closed": "остановлено при закрытии Genex",
+  "stopped when Mixel Studio closed": "остановлено при закрытии Mixel Studio",
   "stopped when its work ended": "остановлено, когда его работа закончилась",
   "stopped when the build paused or ended": "остановлено, когда сборка встала на паузу или закончилась",
   "stopped — reason unavailable": "остановлено — причина неизвестна",
@@ -5721,8 +5735,8 @@ export default {
   "{project} isn’t answering in Unreal.": "Проект {project} не отвечает в Unreal.",
   "{project} isn’t where it was. Choose it again in the Unreal panel.":
     "Проекта {project} больше нет на прежнем месте. Выбери его снова на панели Unreal.",
-  "{project} stays set up for Genex: another game uses it.":
-    "Проект {project} остаётся настроенным для Genex: его использует другая игра.",
+  "{project} stays set up for Mixel Studio: another game uses it.":
+    "Проект {project} остаётся настроенным для Mixel Studio: его использует другая игра.",
   "{provider} accounts": "Аккаунты {provider}",
   "{provider} is busy — trying again in {seconds}s": "{provider}: сервер перегружен — пробуем снова через {seconds} с",
   "{provider} models in the model picker": "Модели {provider} в выборе модели",
@@ -6119,8 +6133,8 @@ export default {
     "Тогда агенты в любом чате смогут просить доступ к твоим приложениям.",
   "It asks before each app.": "Он спросит перед каждым приложением.",
   "It can click and type there.": "Он сможет нажимать и печатать в нём.",
-  "It never uses password managers, System Settings, password prompts or Genex.":
-    "Агент никогда не трогает менеджеры паролей, «Системные настройки», окна ввода пароля и Genex.",
+  "It never uses password managers, System Settings, password prompts or Mixel Studio.":
+    "Агент никогда не трогает менеджеры паролей, «Системные настройки», окна ввода пароля и Mixel Studio.",
   "Let agents use your computer": "Разрешить агентам пользоваться компьютером",
   "Let the agent do this with computer control?": "Разрешить агенту сделать это через управление компьютером?",
   "Let the agent see your screen in this chat?": "Разрешить агенту видеть экран в этом чате?",

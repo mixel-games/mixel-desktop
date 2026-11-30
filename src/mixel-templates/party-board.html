@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双人井字棋 · Mixel 派对</title><style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#201c33;color:#fff0d7;font:16px/1.45 system-ui,sans-serif;padding:14px}
+main{width:min(100%,420px);border:1px solid #675c7c;border-radius:12px;background:#312a46;padding:clamp(16px,4vw,28px);box-shadow:0 18px 40px #181323}h1{font-size:clamp(25px,6vw,39px);margin:3px 0}small{letter-spacing:.14em;color:#ddc2ef}p{margin:6px 0 14px}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}#score{font-variant-numeric:tabular-nums;color:#f7ddb7}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:14px 0}
+#board button{aspect-ratio:1;background:#242038;color:#ffe0a2;border:1px solid #79678a;border-radius:6px;font:700 clamp(32px,10vw,62px)/1 system-ui;cursor:pointer}
+#board button[data-mark=O]{color:#91ded3}#board button.win{background:#52486c;border:3px solid #f7d881}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+footer button{border:0;background:#f0d491;color:#2b2430;border-radius:5px;font:600 15px system-ui;padding:9px 14px;cursor:pointer}footer button:disabled{opacity:.4;cursor:default}
+</style></head><body><main><header><div><small>MIXEL 派对</small><h1>双人井字棋</h1></div><span id="score"></span></header>
+<p>两位玩家使用同一台设备，轮流落下 X 和 O。横、竖或斜线连成三个即可得分。</p>
+<div id="board" role="group" aria-label="井字棋棋盘"></div><footer><strong id="status" role="status"></strong><button type="button" id="again" disabled>再来一局</button></footer></main>
+<script>
+const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const score={X:0,O:0},board=document.querySelector("#board"),again=document.querySelector("#again");
+let marks,turn,first="X",over=false;
+const cells=Array.from({length:9},(_,index)=>{const cell=document.createElement("button");cell.type="button";cell.onclick=()=>place(index);board.append(cell);return cell;});
+function render(message,winning=[]){
+  cells.forEach((cell,i)=>{cell.textContent=marks[i];cell.dataset.mark=marks[i];cell.disabled=over||Boolean(marks[i]);cell.classList.toggle("win",winning.includes(i));cell.setAttribute("aria-label","第 "+(i+1)+" 格 · "+(marks[i]||"空"));});
+  document.querySelector("#score").textContent="X "+score.X+" : "+score.O+" O";
+  document.querySelector("#status").textContent=message;again.disabled=!over;
+}
+function place(i){
+  if(over||marks[i])return;marks[i]=turn;
+  const winning=lines.find(line=>line.every(p=>marks[p]===turn));
+  if(winning){score[turn]++;over=true;render(turn+" 赢得本局",winning);return;}
+  if(marks.every(Boolean)){over=true;render("本局平手");return;}
+  turn=turn==="X"?"O":"X";render("轮到 "+turn);
+}
+function round(){marks=Array(9).fill("");turn=first;over=false;render("轮到 "+turn);}
+again.onclick=()=>{first=first==="X"?"O":"X";round();};round();
+</script></body></html>

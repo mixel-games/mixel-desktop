@@ -103,6 +103,13 @@ const local: EngineDescriptor = {
 };
 
 describe("a saved model the plan no longer offers", () => {
+  it("keeps the paid Mixel selection when the plugin is temporarily unavailable", () => {
+    const selected = "mixel::mixel-agent";
+    const view = resolveComposerModel({ studio: false, engines: [codex], modelKey: selected, effort: null });
+    assert.equal(view.selected, selected);
+    assert.equal(view.selectedEngine, undefined);
+    assert.equal(view.choices.find(row => row.key === selected)?.disabled, true);
+  });
   it("keeps a saved DSH selection even when only Codex is ready, without dispatching to Codex", () => {
     const selected = "deepseek-harness::deepseek-flash";
     const opening = resolveComposerModel({ studio: false, engines: [codex], modelKey: selected, effort: null });

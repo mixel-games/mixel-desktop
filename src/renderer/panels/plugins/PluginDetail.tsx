@@ -17,6 +17,7 @@ import {
   UpdateButton,
 } from "./detail-parts.tsx";
 import { GenexDetail } from "./genex/GenexDetail.tsx";
+import { MixelPlugin } from "./MixelPlugin.tsx";
 import { hasOwnPage, isActive, isOffList } from "./labels.ts";
 import type { OpenPanel, PluginsPage } from "./page.ts";
 import { PluginConnections } from "./PluginConnections.tsx";
@@ -116,6 +117,7 @@ function GenericDetail({
   return (
     <>
       <PluginNotes detail={detail} />
+      {detail.manifest.id === "mixel" && detail.source === "bundled" && isActive(detail) && <MixelPlugin />}
       {blender && isActive(detail) && <BlenderRuntimeCard plugin={detail} />}
       <div className="extensions-detail-actions">
         <AccountStep plugin={detail} page={page} />

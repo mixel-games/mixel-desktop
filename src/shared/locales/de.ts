@@ -2,6 +2,20 @@
 import type { LocaleCatalog } from "./messages.ts";
 
 export default {
+  "Setting up {product}": "{product} wird eingerichtet",
+  "{product} needs your OK to set up": "{product} braucht dein OK zum Einrichten",
+  "Windows wouldn’t start {product}’s protected space.": "Windows hat den geschützten Bereich von {product} nicht gestartet.",
+  "{product}’s protected space needs an update": "Der geschützte Bereich von {product} braucht ein Update",
+  "Windows doesn’t let {product}’s agents sign in on this PC. Set up allows it.": "Windows lässt die Agenten von {product} sich auf diesem PC nicht anmelden. „Einrichten“ erlaubt es.",
+  "Starting {product}": "{product} startet",
+  "Moving your {product} files": "Deine {product}-Dateien werden verschoben",
+  "To {folder}. {product} reopens when it’s done.": "Nach {folder}. {product} öffnet sich wieder, wenn alles fertig ist.",
+  "{product} couldn’t finish moving its files": "{product} konnte seine Dateien nicht fertig verschieben",
+  "{product} can’t find its files": "{product} findet seine Dateien nicht",
+  "{product} couldn’t start": "{product} konnte nicht starten",
+  "The part of {product} that runs your agents didn’t start.": "Der Teil von {product}, der deine Agenten ausführt, ist nicht gestartet.",
+  "{product} {version} is ready and may fix this.": "{product} {version} ist bereit und behebt das vielleicht.",
+  "A new version of {product} is ready and may fix this.": "Eine neue Version von {product} ist bereit und behebt das vielleicht.",
   "Allow full access": "Vollzugriff erlauben",
   "Full access": "Vollzugriff",
   "Edit this project": "Im Projekt bearbeiten",
@@ -38,9 +52,9 @@ export default {
   "Feedback is unavailable in this build.": "In diesem Build ist kein Feedback möglich.",
   "Install the reviewed Publisher included with this build, then turn it on.":
     "Installiere den geprüften Publisher aus diesem Build und schalte ihn dann ein.",
-  "Manage your NewGames account in your browser.": "Verwalte dein NewGames-Konto im Browser.",
-  "Open a Web game and choose NewGames in its toolbar. Connect your account, prepare an export, then upload a private candidate.":
-    "Öffne ein Webspiel und wähle NewGames in der Werkzeugleiste. Verbinde dein Konto, bereite den Export vor und lade eine private Testversion hoch.",
+  "Manage your Mixel account in your browser.": "Verwalte dein Mixel-Konto im Browser.",
+  "Open a Web game and choose Mixel in its toolbar. Connect your account, prepare an export, then upload a private candidate.":
+    "Öffne ein Webspiel und wähle Mixel in der Werkzeugleiste. Verbinde dein Konto, bereite den Export vor und lade eine private Testversion hoch.",
   "Open account": "Konto öffnen",
   "Request review when your private preview is ready.":
     "Fordere die Prüfung an, sobald die private Vorschau bereit ist.",
@@ -1548,7 +1562,7 @@ export default {
   "Fit every asset": "Alle Assets einpassen",
   "Fit everything": "Alles einpassen",
   "Tidy up": "Aufräumen",
-  "Genex is drawing": "Genex zeichnet",
+  "Mixel Studio is drawing": "Mixel Studio zeichnet",
   "You pay for what it uses from your Genex credits, up to this limit.":
     "Du zahlst, was es verbraucht, mit deinen Genex-Credits, höchstens bis zu diesem Limit.",
   "Your own {plan} plan answers your next Play in Unreal, on this computer. No Genex credits are spent; your plan's limits apply, answers come slower, and voices stay practice.":
@@ -1661,7 +1675,7 @@ export default {
   "Genex account": "Genex-Konto",
   "Genex adds the starter's missing files and keeps every file that is there":
     "Genex ergänzt die fehlenden Starter-Dateien und behält jede Datei, die schon da ist",
-  "Genex already keeps its files there.": "Genex speichert seine Dateien schon dort.",
+  "Mixel Studio already keeps its files there.": "Mixel Studio speichert seine Dateien schon dort.",
   "Genex answered with something Studio can’t read.": "Genex hat etwas geantwortet, das Studio nicht lesen kann.",
   "Genex authorization expired. Reconnect the Genex plugin before uploading.":
     "Die Genex-Autorisierung ist abgelaufen. Verbinde das Genex-Plugin neu, bevor du hochlädst.",
@@ -1676,8 +1690,8 @@ export default {
   "Genex can't read {file} as Roblox Studio's settings, so it changes no settings file. Turn Studio's MCP server on in Studio: {clicks}.":
     "Genex kann {file} nicht als Einstellungen von Roblox Studio lesen und ändert deshalb keine Einstellungsdatei. Schalte den MCP-Server in Studio selbst ein: {clicks}.",
   "Genex can't save a new project in that folder.": "Genex kann in diesem Ordner kein neues Projekt speichern.",
-  "Genex can't see app windows yet: allow {panes} for Genex in System Settings.":
-    "Genex sieht noch keine App-Fenster: Erlaube Genex in den Systemeinstellungen den Zugriff unter {panes}.",
+  "Mixel Studio can't see app windows yet: allow {panes} for Mixel Studio in System Settings.":
+    "Mixel Studio sieht noch keine App-Fenster: Erlaube Mixel Studio in den Systemeinstellungen den Zugriff unter {panes}.",
   "Genex can't take back this project's set-up here, so the link stays.":
     "Genex kann die Einrichtung dieses Projekts hier nicht zurücknehmen, deshalb bleibt die Verknüpfung.",
   "Genex can’t find its files": "Genex findet seine Dateien nicht",
@@ -1697,7 +1711,7 @@ export default {
   "Genex couldn't tell whether {app} was free, so the newer version didn't come back. Try again in a moment.":
     "Genex konnte nicht erkennen, ob {app} frei war, deshalb kam die neuere Version nicht zurück. Versuch es gleich noch mal.",
   "Genex couldn’t finish moving its files": "Genex konnte seine Dateien nicht fertig verschieben",
-  "Genex couldn’t make that folder private to you.": "Genex konnte diesen Ordner nicht nur für dich zugänglich machen.",
+  "Mixel Studio couldn’t make that folder private to you.": "Mixel Studio konnte diesen Ordner nicht nur für dich zugänglich machen.",
   "Genex couldn’t read that picture. Try another.": "Genex konnte das Bild nicht lesen. Versuch ein anderes.",
   "Genex couldn’t start": "Genex konnte nicht starten",
   "Genex couldn’t take the deletion right now. Nothing was deleted; try again later.":
@@ -2113,8 +2127,8 @@ export default {
   "It merges into your build when the lead integrates this part.":
     "Es kommt in deinen Build, wenn der Hauptagent diesen Teil einbaut.",
   "It needs macOS {version} or later.": "Es braucht macOS {version} oder neuer.",
-  "It never uses password managers, Windows Settings, password prompts or Genex.":
-    "Passwortmanager, die Windows-Einstellungen, Passwortabfragen und Genex nutzt es nie.",
+  "It never uses password managers, Windows Settings, password prompts or Mixel Studio.":
+    "Passwortmanager, die Windows-Einstellungen, Passwortabfragen und Mixel Studio nutzt es nie.",
   "It ran into an error": "Es gab einen Fehler",
   "It runs at Genex's moments: {steps}; those steps don't ask you first.":
     "Es läuft an festen Stellen in Genex: {steps}; diese Schritte fragen dich vorher nicht.",
@@ -2416,7 +2430,7 @@ export default {
   "Move {size} to {folder}?": "{size} nach {folder} verschieben?",
   Moved: "Bewegt",
   "Moved {actor}": "{actor} bewegt",
-  "Moving Genex’s files isn’t available here.": "Genex-Dateien lassen sich hier nicht verschieben.",
+  "Moving Mixel Studio’s files isn’t available here.": "Mixel Studio-Dateien lassen sich hier nicht verschieben.",
   "Moving the mouse": "Bewegt die Maus",
   "Moving your Genex files": "Deine Genex-Dateien werden verschoben",
   "Moving {actor}": "Bewegt {actor}",
@@ -2537,8 +2551,8 @@ export default {
   "No such account: {account}": "Kein solches Konto: {account}",
   "No supported UI colors found. Choose a Genex token file or a VS Code color theme.":
     "Keine unterstützten UI-Farben gefunden. Wähl eine Genex-Token-Datei oder ein VS-Code-Farbdesign.",
-  "No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex.":
-    "Kein entsperrter System-Schlüsselbund verfügbar. Starte GNOME Keyring oder KWallet, entsperre ihn und starte Genex neu.",
+  "No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio.":
+    "Kein entsperrter System-Schlüsselbund verfügbar. Starte GNOME Keyring oder KWallet, entsperre ihn und starte Mixel Studio neu.",
   "Nobody answered": "Niemand hat geantwortet",
   "Nobody else has this one.": "Den hat sonst niemand.",
   "Nobody named “{query}”.": "Niemand heißt „{query}“.",
@@ -2915,8 +2929,8 @@ export default {
   "Pick a drive inside this computer, not a USB stick.": "Wähl ein Laufwerk in diesem Computer, keinen USB-Stick.",
   "Pick a folder on this computer, not on a network drive.":
     "Wähl einen Ordner auf diesem Computer, nicht auf einem Netzlaufwerk.",
-  "Pick a folder outside Genex’s files, your games and Genex’s install.":
-    "Wähl einen Ordner außerhalb der Genex-Dateien, deiner Spiele und der Genex-Installation.",
+  "Pick a folder outside Mixel Studio’s files, your games and Mixel Studio’s install.":
+    "Wähl einen Ordner außerhalb der Mixel Studio-Dateien, deiner Spiele und der Mixel Studio-Installation.",
   "Pick a picture under 40 MB.": "Wähle ein Bild unter 40 MB.",
   "Pick a picture. It’s cropped to 16:9, like every cover.":
     "Wähle ein Bild. Es wird auf 16:9 zugeschnitten, wie jedes Cover.",
@@ -3438,8 +3452,8 @@ export default {
     "In diesem Profil können keine Zugangsdaten gespeichert werden: Der Zugriff auf System-Zugangsdaten ist aus.",
   "Secrets cannot be stored in this profile: Studio has no OS encryption here.":
     "In diesem Profil können keine Zugangsdaten gespeichert werden: Studio hat hier keine Systemverschlüsselung.",
-  "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex.":
-    "Zugangsdaten können nicht gespeichert werden: Kein entsperrter Schlüsselspeicher des Systems verfügbar. Starte GNOME Keyring oder KWallet, entsperre ihn und starte Genex neu.",
+  "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio.":
+    "Zugangsdaten können nicht gespeichert werden: Kein entsperrter Schlüsselspeicher des Systems verfügbar. Starte GNOME Keyring oder KWallet, entsperre ihn und starte Mixel Studio neu.",
   "See in Harness": "In Harness ansehen",
   "See it": "Ansehen",
   "See the exact edit": "Genaue Änderung ansehen",
@@ -3493,8 +3507,8 @@ export default {
   "Set up this game's Unity project": "Richte das Unity-Projekt dieses Spiels ein",
   "Set up {name} for Genex.": "{name} für Genex einrichten.",
   "Set up {project} after it ends.": "Richte {project} ein, wenn der Loop endet.",
-  "Set up {project} for Genex · {game} now builds in {engine}":
-    "{project} für Genex eingerichtet · {game} wird jetzt in {engine} gebaut",
+  "Set up {project} for Mixel Studio · {game} now builds in {engine}":
+    "{project} für Mixel Studio eingerichtet · {game} wird jetzt in {engine} gebaut",
   "Set {setting}": "{setting} festlegen",
   "Setting Roblox Studio up for Genex.": "Roblox Studio wird für Genex eingerichtet.",
   "Setting the route": "Legt die Strecke fest",
@@ -3870,7 +3884,7 @@ export default {
   "That file isn’t on this computer any more.": "Diese Datei ist nicht mehr auf diesem Computer.",
   "That folder already has files. Pick an empty one.": "In diesem Ordner liegen schon Dateien. Wähl einen leeren.",
   "That folder is no longer there. Choose another one.": "Diesen Ordner gibt es nicht mehr. Wähle einen anderen.",
-  "That folder was gone when Genex restarted.": "Dieser Ordner war weg, als Genex neu gestartet ist.",
+  "That folder was gone when Mixel Studio restarted.": "Dieser Ordner war weg, als Mixel Studio neu gestartet ist.",
   "That isn't a server address. Enter one like http://127.0.0.1:5000/v1.":
     "Das ist keine Serveradresse. Gib eine wie http://127.0.0.1:5000/v1 ein.",
   "That isn’t a link to a GitHub repository.": "Das ist kein Link zu einem GitHub-Repository.",
@@ -4144,8 +4158,8 @@ export default {
     "Sie bekommen die Genex-Downloadseite mit einer Karte von dir. Du bekommst {count} Credits, wenn sie ihr erstes Spiel machen.",
   "They preferred the build before it.": "Sie fanden den Build davor besser.",
   "They preferred this build to the one before it.": "Sie fanden diesen Build besser als den davor.",
-  "They run in Genex’s sandbox and can’t change your other games.":
-    "Sie laufen in der Sandbox von Genex und können deine anderen Spiele nicht ändern.",
+  "They run in Mixel Studio’s sandbox and can’t change your other games.":
+    "Sie laufen in der Sandbox von Mixel Studio und können deine anderen Spiele nicht ändern.",
   "They’re in {folder}. Connect that drive, then try again.":
     "Sie liegen in {folder}. Schließ dieses Laufwerk an und versuch es noch mal.",
   Thinking: "Denkt nach",
@@ -4460,11 +4474,11 @@ export default {
   "Undo this change": "Änderung rückgängig machen",
   Undone: "Rückgängig gemacht",
   "Undone because {reason}.": "Rückgängig gemacht: {reason}.",
-  "Undone. {game} builds in {engine} again, and {project} is no longer set up for Genex.":
-    "Rückgängig gemacht. {game} wird wieder in {engine} gebaut, und {project} ist nicht mehr für Genex eingerichtet.",
+  "Undone. {game} builds in {engine} again, and {project} is no longer set up for Mixel Studio.":
+    "Rückgängig gemacht. {game} wird wieder in {engine} gebaut, und {project} ist nicht mehr für Mixel Studio eingerichtet.",
   "Undone. {game} builds in {engine} again.": "Rückgängig gemacht. {game} wird wieder in {engine} gebaut.",
-  "Undone. {game} is a web game again, and {project} is no longer set up for Genex.":
-    "Rückgängig gemacht. {game} ist wieder ein Webspiel, und {project} ist nicht mehr für Genex eingerichtet.",
+  "Undone. {game} is a web game again, and {project} is no longer set up for Mixel Studio.":
+    "Rückgängig gemacht. {game} ist wieder ein Webspiel, und {project} ist nicht mehr für Mixel Studio eingerichtet.",
   "Undone. {game} is a web game again.": "Rückgängig gemacht. {game} ist wieder ein Webspiel.",
   "Unexpected authorization URL": "Unerwartete Autorisierungs-URL",
   "Unity 6 isn't installed: see how to get it": "Unity 6 ist nicht installiert: So bekommst du es",
@@ -4715,7 +4729,7 @@ export default {
   "What's missing: {task}": "Was fehlt: {task}",
   "When a session limit resets, a while after a model provider’s outage, or when Studio’s loop restarts, a paused build picks up where it left off, up to twice per build. A build you stop stays stopped, and one paused on a sign-in waits for you.":
     "Wenn ein Sitzungslimit zurückgesetzt wird, eine Weile nach einem Ausfall des Modellanbieters oder wenn Studios Loop neu startet, macht ein pausierter Build dort weiter, wo er aufgehört hat – bis zu zweimal pro Build. Ein Build, den du stoppst, bleibt gestoppt, und einer, der wegen einer Anmeldung pausiert, wartet auf dich.",
-  "Where Genex keeps its files": "Wo Genex seine Dateien speichert",
+  "Where Mixel Studio keeps its files": "Wo Mixel Studio seine Dateien speichert",
   "Where the server runs": "Wo der Server läuft",
   "Where this game is saved": "Wo dieses Spiel gespeichert ist",
   "Where this game is saved: {folder}": "Wo dieses Spiel gespeichert ist: {folder}",
@@ -5251,7 +5265,7 @@ export default {
   "stopped background work": "Hintergrundarbeit gestoppt",
   "stopped by the lead": "vom Hauptagenten gestoppt",
   "stopped by the lead — {why}": "vom Hauptagenten gestoppt – {why}",
-  "stopped when Genex closed": "gestoppt, als Genex geschlossen wurde",
+  "stopped when Mixel Studio closed": "gestoppt, als Mixel Studio geschlossen wurde",
   "stopped when its work ended": "gestoppt, als seine Arbeit endete",
   "stopped when the build paused or ended": "gestoppt, als der Build pausiert oder beendet wurde",
   "stopped — reason unavailable": "gestoppt – Grund unbekannt",
@@ -5829,8 +5843,8 @@ export default {
   "{project} isn’t answering in Unreal.": "{project} antwortet in Unreal nicht.",
   "{project} isn’t where it was. Choose it again in the Unreal panel.":
     "{project} ist nicht mehr da, wo es war. Wähl es im Unreal-Panel neu.",
-  "{project} stays set up for Genex: another game uses it.":
-    "{project} bleibt für Genex eingerichtet: Ein anderes Spiel nutzt es.",
+  "{project} stays set up for Mixel Studio: another game uses it.":
+    "{project} bleibt für Mixel Studio eingerichtet: Ein anderes Spiel nutzt es.",
   "{provider} accounts": "Konten für {provider}",
   "{provider} is busy — trying again in {seconds}s": "{provider} ist ausgelastet – neuer Versuch in {seconds} s",
   "{provider} models in the model picker": "{provider}-Modelle in der Modellauswahl",
@@ -6228,8 +6242,8 @@ export default {
     "Agenten in jedem Chat können dann fragen, ob sie deine Apps nutzen dürfen.",
   "It asks before each app.": "Er fragt vor jeder App.",
   "It can click and type there.": "Er kann dort klicken und tippen.",
-  "It never uses password managers, System Settings, password prompts or Genex.":
-    "Passwortmanager, die Systemeinstellungen, Passwortabfragen und Genex nutzt es nie.",
+  "It never uses password managers, System Settings, password prompts or Mixel Studio.":
+    "Passwortmanager, die Systemeinstellungen, Passwortabfragen und Mixel Studio nutzt es nie.",
   "Let agents use your computer": "Agenten deinen Computer nutzen lassen",
   "Let the agent do this with computer control?": "Soll der Agent das per Computersteuerung erledigen?",
   "Let the agent see your screen in this chat?": "Soll der Agent in diesem Chat deinen Bildschirm sehen?",

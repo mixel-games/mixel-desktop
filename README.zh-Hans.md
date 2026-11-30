@@ -1,9 +1,9 @@
 <p align="center"><img src="src/renderer/media/mixel-mark.png" width="72" alt=""></p>
 <h1 align="center">Mixel Studio</h1>
 <p align="center"><strong>用 Codex 或 DeepSeek Harness 做游戏，每次改动都能在桌面里试玩。</strong></p>
-<p align="center"><strong><a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab24/Mixel-Studio-0.2.11-lab24-Windows-x64-Setup.exe">下载 Windows x64 安装包</a></strong> · <a href="https://github.com/mixel-games/mixel-desktop/releases/tag/v0.2.11-lab24">发行说明</a> · <a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab24/Mixel-Studio-0.2.11-lab24-SHA256SUMS.txt">SHA-256 校验</a></p>
+<p align="center"><strong><a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab25/Mixel-Studio-0.2.11-lab25-Windows-x64-Setup.exe">下载 Windows x64 安装包</a></strong> · <a href="https://github.com/mixel-games/mixel-desktop/releases/tag/v0.2.11-lab25">发行说明</a> · <a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab25/Mixel-Studio-0.2.11-lab25-SHA256SUMS.txt">SHA-256 校验</a></p>
 <p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="Mixel 机器人驾驶悬浮赛车，发光的赛道串起落日峡谷、玩具城和水墨群山。"></a></p>
-<p align="center">0.2.11-lab24 · Windows 未签名预览版 · <a href="LICENSE">MIT 许可证</a></p>
+<p align="center">0.2.11-lab25 · Windows 未签名预览版 · <a href="LICENSE">MIT 许可证</a></p>
 <p align="center">
   <a href="#showcase">游戏展示</a> ·
   <a href="#quick-start">快速开始</a> ·
@@ -108,10 +108,11 @@ npm run studio:dev -- start --profile readme-demo --providers fixture --fixture 
 
 ## 接入 Agent
 
-打开**插件 → 技能 → Studio** 可搜索 Mixel 官方技能。lab24 预览版内置 8 个 Mixel 指南和 79 个覆盖开发工种、引擎、平台与工具的专项指南。Codex 与 DeepSeek Harness 在处理游戏任务时会收到本地路由文件的位置，按需读取相关内容。工程自己的规则和技能保存在游戏目录。其他 Agent 与早期桌面版本也可以通过[开发者指南](https://mixel.games/zh-cn/developers#skills)获取同一套技能。
+打开**插件 → 技能 → Studio** 可搜索 Mixel 官方技能。lab25 预览版内置 8 个 Mixel 指南和 79 个覆盖开发工种、引擎、平台与工具的专项指南。Codex 与 DeepSeek Harness 在处理游戏任务时会收到本地路由文件的位置，按需读取相关内容。工程自己的规则和技能保存在游戏目录。其他 Agent 与早期桌面版本也可以通过[开发者指南](https://mixel.games/zh-cn/developers#skills)获取同一套技能。
 
 | Agent | 连接方式 | 在工程中使用 |
 | --- | --- | --- |
+| **Mixel Agent 与平台模型** | 登录 Mixel 账号，模型菜单会列出当前会员可用的型号。 | 在 Mixel 分组选择模型。普通问答可续接对话，工程修改可读写当前项目，费用按 Mixel 积分结算。 |
 | **Codex** | 安装 Codex CLI 并用自己的账号登录。在「设置 → 模型提供方」确认连接。 | 在游戏聊天的模型菜单中选择 Codex 模型。 |
 | **DeepSeek Harness** | 在「设置 → 模型提供方」添加自己的 DeepSeek API 密钥。真实请求使用你的 DeepSeek API 余额。 | 从同一个菜单中选择 DeepSeek Harness 模型。 |
 
@@ -130,7 +131,7 @@ npm run studio:dev -- start --profile readme-demo --providers fixture --fixture 
 | 集成 | Windows 预览版的使用方式 |
 | --- | --- |
 | **HTML、JavaScript、Three.js** | 打开本地网页工程，用选定的 Agent 编辑，在「实时」中试玩网页构建。 |
-| **Unreal Engine、Unity、Godot、Roblox Studio** | 仓库保留了上游连接器的源码。各引擎的接入方式见 [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does)。这些原生插件未列入 Windows 预览版已审核的插件目录。 |
+| **Local Blender、Godot、Roblox Studio、Unity、Unreal Engine** | 在「插件」里启用本机所用编辑器的连接器，按照详情页完成配置后，可在工程中使用。 |
 | **Tripo、Meshy** | 在 [Tripo](https://www.tripo3d.ai/) 或 [Meshy](https://www.meshy.ai/) 中生成模型，导出 GLB 后作为工程素材使用。两项工具是独立服务。 |
 
 把 GLB 放进工程的 `assets/` 或 `public/assets/`，先在「素材」中预览，再从游戏场景引用并在「实时」里检查大小、朝向和光照。
@@ -141,7 +142,7 @@ npm run studio:dev -- start --profile readme-demo --providers fixture --fixture 
 
 - **本地试玩。** 先在「实时」里验收玩法。准备独立网页版本时，把入口页和相对路径引用的素材一起打包。
 - **网页上传。** 到 [Mixel 开发者中心](https://mixel.games/zh-cn/developers)了解浏览器上传和 CLI。上传后先进入私有试玩，再按需提交公开审核。
-- **桌面发布插件。** 单独提供的 Publisher 可以为符合条件的网页工程准备私有候选版本。
+- **桌面发布插件。** Windows 预览版随附已审核的 Publisher 插件。启用后可为符合条件的网页工程准备私有候选版本。
 
 <a name="development"></a>
 
