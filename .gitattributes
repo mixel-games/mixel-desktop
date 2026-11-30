@@ -2,6 +2,9 @@
 # the harness compare bytes). Git keeps files it detects as binary unchanged.
 * text=auto eol=lf
 
+# The reviewed Mixel distribution is verified by digest on every build.
+vendor/mixel-skills/** -text
+
 # Windows UnrealBuildTool output as cmd.exe hands it over, CRLF kept: the build parser reads those bytes.
 tests/fixtures/unreal-ubt/win-*.log -text
 

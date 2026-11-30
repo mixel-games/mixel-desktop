@@ -17,6 +17,7 @@ import { MAC_GIT_DIR } from "../src/substrate/git-policy.ts";
 import { VENDORED_GIT } from "./package-git.cjs";
 import { vendorTsc } from "./vendor-tsc.ts";
 import { vendorDeepSeek } from "./vendor-deepseek.mjs";
+import { stageMixelCraftPack } from "./vendor-mixel-skills.mjs";
 import { vendorGenexMultiplayer } from "./vendor-genex-multiplayer.ts";
 /**
  * Build — assembles `dist/` for Electron.
@@ -395,6 +396,7 @@ async function copyResources() {
   const resources = path.join(dist, "resources");
   await mkdir(resources, { recursive: true });
   await vendorDeepSeek(root, resources, release);
+  await stageMixelCraftPack(path.join(resources, "mixel-skills"));
 
   // The agent-editable self, seeded into userData on first launch.
   await cp(path.join(root, "src/harness-seed"), path.join(resources, "harness-seed"), { recursive: true });

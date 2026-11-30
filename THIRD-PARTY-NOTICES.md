@@ -7,6 +7,12 @@ licenses and terms of included third-party software.
 
 ## Where notices ship
 
+- Official Mixel Skills use the [MIT license](vendor/mixel-skills/LICENSE). The embedded
+  [awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)
+  library retains its [Apache-2.0 license](vendor/mixel-skills/skills/mixel-router/library/LICENSE)
+  and [NOTICE](vendor/mixel-skills/skills/mixel-router/library/NOTICE). Installed copies are
+  available in `dist/resources/mixel-skills` in the app's unpacked resources.
+
 - Bundled packages: the build writes their notices to `dist/resources/third-party` (`NOTICE.md`
   plus each package's license files), for every npm package bundled into the app's JavaScript or
   compiled into its stylesheet (Tailwind CSS, tw-animate-css, xterm's CSS). A package that ships

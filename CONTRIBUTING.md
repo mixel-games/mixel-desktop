@@ -18,3 +18,19 @@ Run `npm ci` at the repository root. Start an isolated demo profile with
 - Contribute material you have permission to share. Preserve copyright notices, document third-party material in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), and describe the origin of any copied or generated assets.
 
 Send suspected vulnerabilities through the [private reporting instructions](SECURITY.md).
+
+## Contribute a Mixel skill
+
+The complete official package is in `vendor/mixel-skills`. Edit the matching Mixel guide under `skills/mixel-*` or add a short reference and link it from the relevant guide. For a rigging issue, for example, describe what to check in the reference image and how to confirm the fix during animation. Include a reproducible example or a before-and-after comparison when possible.
+
+From the repository root, run these commands with Node 24:
+
+```sh
+node vendor/mixel-skills/scripts/update-manifest.mjs
+npm --prefix vendor/mixel-skills run check
+node --test tests/conformance/mixel-craft.test.ts
+```
+
+For package tests, install its development dependencies with `npm --prefix vendor/mixel-skills install --no-package-lock` and run `npm --prefix vendor/mixel-skills test`. The browser tests use Chromium, or the browser named in `E2E_BROWSER`. Include regenerated files and test results in your pull request. Open **Plugins → Skills → Studio** in a new build to check the guide.
+
+The imported library under `skills/mixel-router/library` preserves its upstream files and Apache-2.0 notices. Mixel-specific advice lives alongside that library. To propose an upstream refresh, review the new commit, follow the pinned importer instructions in the [package README](vendor/mixel-skills/README.md), and include the catalog and license diff. The [Mixel developer guide](https://mixel.games/en/developers#skills) links to the current distribution.

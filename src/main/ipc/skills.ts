@@ -3,6 +3,7 @@ import path from "node:path";
 import type { ProjectSkillInventory, ProviderSkillInventory } from "../../shared/provider-skills.ts";
 import { claudeGlobalSkills, codexGlobalSkills, openCodeGlobalSkills, projectSkills } from "../provider-skills.ts";
 import { studioSkills } from "../skill-inventory.ts";
+import { studioCraftSkills } from "../mixel-craft.ts";
 import type { StudioCore } from "../studio-core.ts";
 import type { SubscriptionEngine } from "../login-controllers.ts";
 import type { IpcHandle } from "./registrar.ts";
@@ -19,6 +20,7 @@ export interface SkillsIpcDeps {
     plugins: Pick<StudioCore["plugins"], "skillText">;
   };
   codexOnly?: boolean;
+  craftRoot?: string;
   subscription(id: string): SubscriptionEngine | null;
   /** The user's home folder. */
   home(): string;
@@ -35,8 +37,14 @@ async function gameSkills(core: SkillsIpcDeps["core"], project: unknown): Promis
   return { project, ...(await projectSkills(dir)) };
 }
 
-export function registerSkillsIpc(handle: IpcHandle, { core, subscription, home, codexOnly }: SkillsIpcDeps): void {
-  handle("studio:skills.list", async () => studioSkills(core.layout.harnessWs));
+export function registerSkillsIpc(handle: IpcHandle, { core, subscription, home, codexOnly, craftRoot }: SkillsIpcDeps): void {
+  handle("studio:skills.list", async () => {
+    const [official, personal] = await Promise.all([
+      craftRoot ? studioCraftSkills(craftRoot) : [],
+      studioSkills(core.layout.harnessWs),
+    ]);
+    return [...official, ...personal];
+  });
   handle("studio:skills.project", async (p) => gameSkills(core, p?.project));
   handle("studio:plugins.skill", async (p) => {
     const valid = typeof p?.id === "string" && typeof p.name === "string" && isOptionalString(p.file);

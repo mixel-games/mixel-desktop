@@ -459,6 +459,8 @@ export interface StudioCoreOptions {
   openPage?: (url: string) => unknown;
   engines?: Engine[];
   studioProvidersOnly?: boolean;
+  /** Offline official guides from the installed app, separate from editable project skills. */
+  mixelCraftRoot?: string;
   /** Directory with the staged, pinned DeepSeek SDK, sidecar, and Node runtime. */
   deepSeekRuntime?: string;
   deepSeekSandboxWorker?: string;

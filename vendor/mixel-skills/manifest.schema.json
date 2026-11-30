@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "name", "version", "skills"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "name": { "const": "@mixel/skills" },
+    "version": { "const": "1.4.0" },
+    "skills": {
+      "type": "array", "minItems": 8, "maxItems": 8, "uniqueItems": true,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "description", "files"],
+        "properties": {
+          "name": { "enum": ["mixel-router", "mixel-quality-bar", "mixel-game-feel", "mixel-depth", "mixel-audio", "mixel-verification", "mixel-sdk", "mixel-remix"] },
+          "description": { "type": "string", "minLength": 1, "maxLength": 1024 },
+          "files": {
+            "type": "array", "minItems": 1, "uniqueItems": true,
+            "items": {
+              "type": "object", "additionalProperties": false, "required": ["path", "sha256"],
+              "properties": {
+                "path": { "type": "string", "pattern": "^skills/(mixel-[a-z-]+/(SKILL\\.md|helpers/[a-z-]+\\.(js|mjs)|references/[a-z-]+\\.md)|mixel-router/LICENSE|mixel-router/library/([A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*)$" },
+                "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

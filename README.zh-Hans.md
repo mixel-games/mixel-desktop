@@ -1,9 +1,9 @@
 <p align="center"><img src="src/renderer/media/mixel-mark.png" width="72" alt=""></p>
 <h1 align="center">Mixel Studio</h1>
 <p align="center"><strong>用 Codex 或 DeepSeek Harness 做游戏，每次改动都能在桌面里试玩。</strong></p>
-<p align="center"><strong><a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab8/Mixel-Studio-0.2.11-lab8-Windows-x64-Setup.exe">下载 Windows x64 安装包</a></strong> · <a href="https://github.com/mixel-games/mixel-desktop/releases/tag/v0.2.11-lab8">发行说明</a> · <a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab8/Mixel-Studio-0.2.11-lab8-SHA256SUMS.txt">SHA-256 校验</a></p>
+<p align="center"><strong><a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab24/Mixel-Studio-0.2.11-lab24-Windows-x64-Setup.exe">下载 Windows x64 安装包</a></strong> · <a href="https://github.com/mixel-games/mixel-desktop/releases/tag/v0.2.11-lab24">发行说明</a> · <a href="https://github.com/mixel-games/mixel-desktop/releases/download/v0.2.11-lab24/Mixel-Studio-0.2.11-lab24-SHA256SUMS.txt">SHA-256 校验</a></p>
 <p align="center"><a href="docs/media/mixel-studio-hero.jpg"><img src="docs/media/mixel-studio-hero.jpg" width="100%" alt="Mixel 机器人驾驶悬浮赛车，发光的赛道串起落日峡谷、玩具城和水墨群山。"></a></p>
-<p align="center">0.2.11-lab8 · Windows 未签名预览版 · <a href="LICENSE">MIT 许可证</a></p>
+<p align="center">0.2.11-lab24 · Windows 未签名预览版 · <a href="LICENSE">MIT 许可证</a></p>
 <p align="center">
   <a href="#showcase">游戏展示</a> ·
   <a href="#quick-start">快速开始</a> ·
@@ -107,6 +107,8 @@ npm run studio:dev -- start --profile readme-demo --providers fixture --fixture 
 <a name="agents"></a>
 
 ## 接入 Agent
+
+打开**插件 → 技能 → Studio** 可搜索 Mixel 官方技能。lab24 预览版内置 8 个 Mixel 指南和 79 个覆盖开发工种、引擎、平台与工具的专项指南。Codex 与 DeepSeek Harness 在处理游戏任务时会收到本地路由文件的位置，按需读取相关内容。工程自己的规则和技能保存在游戏目录。其他 Agent 与早期桌面版本也可以通过[开发者指南](https://mixel.games/zh-cn/developers#skills)获取同一套技能。
 
 | Agent | 连接方式 | 在工程中使用 |
 | --- | --- | --- |

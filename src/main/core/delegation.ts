@@ -1,4 +1,5 @@
 import { PermissionMode } from "../../shared/permissions.ts";
+import { withMixelCraft } from "../mixel-craft.ts";
 /**
  * Delegation: `engine.delegate` (a brief handed to a coding engine in one folder, under one lock),
  * the tools a session is given (computer, director), and the game-file access they share.
@@ -2235,7 +2236,7 @@ export class DelegationService {
   ): Promise<DelegateRequest> {
     const { engineId } = target;
     const { extraReads, denyReads } = reach;
-    return {
+    const request: DelegateRequest = {
       contextPolicy: (await this.#core.contextPreferences.get(engineId, p.model ?? "", p.threadId)).policy,
       ...(await this.#settingsAndReads(p, session)),
       ...this.#brief(p, session, tools, engineId),
@@ -2262,6 +2263,9 @@ export class DelegationService {
       ...steerField(session),
       onEvent: this.#onEvent(session),
     };
+    return engineId === ProviderId.Codex || engineId === ProviderId.DeepSeekHarness
+      ? withMixelCraft(request, this.#core.options.mixelCraftRoot)
+      : request;
   }
 
   /**

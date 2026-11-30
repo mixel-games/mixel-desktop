@@ -1,0 +1,4 @@
+skills/** text eol=lf
+skills/mixel-router/library/** -text
+catalog.json text eol=lf
+manifest.json text eol=lf

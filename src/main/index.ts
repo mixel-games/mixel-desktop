@@ -1014,6 +1014,7 @@ async function createCore(userData: string): Promise<StudioCore> {
   const deepSeekRuntime = await deepSeekRuntimeForBuild();
   const studio: StudioCore = new StudioCore({
     reviewedPublisherOnly: true,
+    mixelCraftRoot: path.join(resources, "mixel-skills"),
     studioProvidersOnly: true,
     ...deepSeekRuntime,
     ...(process.platform === "win32"
@@ -2527,7 +2528,7 @@ function registerIpc(studio: StudioCore, engines: EngineBoot): void {
     window: () => window,
   });
   registerPermissionsIpc(handle, { core: studio });
-  registerSkillsIpc(handle, { codexOnly: true, core: studio, subscription, home: () => app.getPath("home") });
+  registerSkillsIpc(handle, { codexOnly: true, core: studio, craftRoot: studio.options.mixelCraftRoot, subscription, home: () => app.getPath("home") });
   registerMcpIpc(handle, { core: studio, fixtureNativePolicy });
   registerLoginIpc(handle, {
     codexLogin,
