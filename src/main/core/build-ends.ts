@@ -32,6 +32,8 @@ export interface BuildEndDeps {
   toldMultiplayer: Map<string, boolean>;
   /** Tells the game list the game changed. */
   changed: (project: string) => void;
+  /** Check for a finished edit even when the agent did not open its own preview or checkpoint. */
+  offerFolder: (project: string) => Promise<void>;
 }
 
 /** The game a chat's metadata names, when the chat is a game's. */
@@ -81,4 +83,5 @@ export async function noteBuildEnd(
   const built = await firstBuildMade(deps, project);
   const moved = await multiplayerMoved(deps, project);
   if (built || moved) deps.changed(project);
+  await deps.offerFolder(project);
 }

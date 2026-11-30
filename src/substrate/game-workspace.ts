@@ -1353,6 +1353,22 @@ export class GameWorkspaces {
     return there ? StarterFile.Own : StarterFile.Missing;
   }
 
+  /** Whether the actual entry being served and the module it boots are still the stock web starter. */
+  async isStarterPage(project: string, html: string): Promise<boolean> {
+    const template = await readFile(path.join(this.templateDir, STARTER_PAGE), "utf8").catch(() => null);
+    if (template === null || !filledTemplate(template, html)) return false;
+    const root = await realpath(this.dirFor(project)).catch(() => null);
+    if (!root) return false;
+    const code = path.join(root, STARTER_CODE);
+    if ((await realpath(code).catch(() => null)) !== code) return false;
+    const [stock, info] = await Promise.all([
+      readFile(path.join(this.templateDir, STARTER_CODE)).catch(() => null),
+      lstat(code).catch(() => null),
+    ]);
+    return !!stock && info?.isFile() === true && info.size === stock.length &&
+      stock.equals(await readFile(code).catch(() => Buffer.alloc(0)));
+  }
+
   /** Write a detected shape into studio.json once, so the folder's way of running is explicit and editable. */
   async #recordShape(dir: string, shape: ProjectShape): Promise<void> {
     const file = path.join(dir, "studio.json");

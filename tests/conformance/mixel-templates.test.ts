@@ -7,6 +7,23 @@ import { GameWorkspaces } from "../../src/substrate/game-workspace.ts";
 import { isMixelTemplate, mixelTemplates } from "../../src/shared/mixel-templates.ts";
 import { readMixelSource } from "../../src/main/core/mixel-source.ts";
 
+test("Live recognises a served starter until either its page or its boot module is authored", async () => {
+  const base = await mkdtemp(path.join(tmpdir(), "mixel-first-preview-"));
+  const games = new GameWorkspaces({
+    root: base, templateDir: path.resolve(import.meta.dirname, "../../src/game-template"),
+    vendorDir: path.join(base, "vendor"), indexFile: path.join(base, "index.json"),
+    userData: path.join(base, "user"), homeDir: base,
+  });
+  try {
+    const game = await games.scaffold("gomoku");
+    const html = await readFile(path.join(game.dir, "index.html"), "utf8");
+    assert.equal(await games.isStarterPage(game.name, html), true);
+    assert.equal(await games.isStarterPage(game.name, "<main>Gomoku</main>"), false);
+    await writeFile(path.join(game.dir, "src/main.js"), "document.body.append('Gomoku');");
+    assert.equal(await games.isStarterPage(game.name, html), false);
+  } finally { await rm(base, { recursive: true, force: true }); }
+});
+
 test("Mixel templates create independent playable, hosted-editable local projects", async () => {
   const base = await mkdtemp(path.join(tmpdir(), "mixel-templates-"));
   const resources = path.resolve(import.meta.dirname, "../../src");

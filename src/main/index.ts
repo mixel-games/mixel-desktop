@@ -1304,6 +1304,7 @@ function attachPreviews(studio: StudioCore, win: BrowserWindow): void {
     gamesRoot: studio.layout.gamesRoot,
     vendorDir: path.join(resources, "vendor"),
     resolveRoot: (name) => studio.games.dirFor(name),
+    isStarterPage: (project, html) => studio.games.isStarterPage(project, html),
     // Live alone asks the person for a game's microphone; agents' windows never do.
     microphone: {
       ask: (project) => studio.previewMic.ask(project),

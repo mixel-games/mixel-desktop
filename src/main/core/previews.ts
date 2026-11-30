@@ -1530,6 +1530,16 @@ export class PreviewService {
     if (!loaded) await this.#live.offer(offer);
   }
 
+  /** A chat can finish writing the game without issuing a preview call. Reconcile that folder
+   * after any in-flight Live load; a stopped game or a chosen build stays as the user left it. */
+  async offerCompletedFolder(project: string): Promise<void> {
+    await serial(this.#x.previewOperations, LIVE_HANDLE, async () => {
+      const served = this.#x.servedRoots.get(LIVE_HANDLE);
+      if (served?.project !== project || served.root !== null || this.#liveStopped || this.#live.waiting) return;
+      await this.#live.offer({ project, root: null });
+    });
+  }
+
   /** Whether an offer is of the game folder itself: no build named by commit, no other folder. */
   async #offersGameFolder(offer: LiveOffer): Promise<boolean> {
     if (offer.commit) return false;

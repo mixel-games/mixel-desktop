@@ -73,7 +73,7 @@ function useLiveState(project: string | null): LiveBehindEvent | null {
       stop();
     };
   }, [project]);
-  return state;
+  return state?.project === project ? state : null;
 }
 
 /**

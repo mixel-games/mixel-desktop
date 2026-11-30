@@ -21,7 +21,9 @@ game has content, Full screen (hold Esc), plugin actions, Multiplayer, Publish. 
 Play/Reload. An empty scaffold shows “Ready for your first idea”, or
 “Building your game” with Watch progress, then Play latest; the first healthy build shows itself.
 Opening a game starts nothing; otherwise only the user changes Live (Play,
-Reload, Make live) or a finished engine `web/` build. A changed game folder or a broken shown
+Reload, Make live) or a finished engine `web/` build. While Live shows the stock empty web starter,
+it takes the project's first changed page automatically, including a chat edit that finishes
+without opening a preview. Once a game is on screen its play session stays in place. A changed game folder or a broken shown
 build lights Reload; hidden and not stopped, they go in at once. Its
 network is open as a page's. Other folders:
 [views](projects-engines.md#lives-views).

@@ -2293,6 +2293,7 @@ export class StudioCore {
     multiplayer: (project) => usesGenexMultiplayer(this.games.dirFor(project)),
     toldMultiplayer: new Map(),
     changed: (project) => this.emit(UiEvent.GameChanged, { project }),
+    offerFolder: (project) => this.#previews.offerCompletedFolder(project),
   };
 
   #indexEvent(event: EventEnvelope): void {
