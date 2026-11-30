@@ -21,6 +21,8 @@ import {
 import { createStudio } from "../../src/renderer/state/studio.ts";
 import { Room, roomOf } from "../../src/renderer/state/threads.ts";
 import type { KeyValueStorage } from "../../src/renderer/storage.ts";
+import { PermissionMode } from "../../src/shared/permissions.ts";
+import { EngineId } from "../../src/shared/providers.ts";
 import type { Bootstrap, ConversationRecord, GameProject } from "../../src/shared/studio-api.ts";
 import { UiEvent } from "../../src/shared/ui-events.ts";
 import { fakeStudioApi } from "../helpers/fake-studio-api.ts";
@@ -184,6 +186,68 @@ describe("launching a game from home", () => {
     assert.deepEqual(fake.callsOf("send"), [], "nothing is sent before the chat is open");
     assert.equal(storage.data.get("studio.model.t-fish"), "claude-code::opus", "the chat keeps home's model");
     assert.equal(storage.data.get("studio.threadEffort.t-fish"), "high", "and its effort");
+  });
+
+  it("opens the new chat only after the home access choice is saved on the selected harness", async () => {
+    const base = chat("t-fish", "tiny-island-fishing");
+    let record = base;
+    let finishApplying = () => {};
+    const pending = new Promise<void>((resolve) => {
+      finishApplying = resolve;
+    });
+    const { app, fake } = launched({
+      threadForGame: async () => record,
+      setPermissionMode: async (_thread, mode, engine) => {
+        if (mode !== null) {
+          await pending;
+          record = {
+            ...base,
+            metadata: { kind: "game", project: "tiny-island-fishing", permissionMode: mode, permissionEngine: engine },
+          };
+        }
+        return fake.api.permissions();
+      },
+    });
+    await tick();
+    const launch = app.launchGame({
+      text: REQUEST,
+      modelKey: `${EngineId.DeepSeekHarness}::default`,
+      effort: null,
+      permissionMode: PermissionMode.ReadOnly,
+    });
+    await tick();
+    try {
+      assert.deepEqual(fake.callsOf("setPermissionMode"), [
+        [record.id, null, EngineId.DeepSeekHarness],
+        [record.id, PermissionMode.ReadOnly, EngineId.DeepSeekHarness],
+      ]);
+      assert.equal(app.threads.getState().activeThreadId, null);
+      assert.equal(app.launch.getState().launch?.phase, LaunchPhase.Opening);
+    } finally {
+      finishApplying();
+      await launch;
+    }
+    assert.equal(app.threads.getState().activeThreadId, record.id);
+    assert.equal(app.launch.getState().launch?.phase, LaunchPhase.Opened);
+    assert.equal(fake.callsOf("threadForGame").length, 2, "open with the updated chat record");
+  });
+
+  it("returns the first message to home if the selected access cannot be applied", async () => {
+    const { app } = launched({
+      setPermissionMode: async () => {
+        throw new Error("Could not set game access");
+      },
+    });
+    await tick();
+    await app.launchGame({
+      text: REQUEST,
+      modelKey: `${EngineId.Codex}::default`,
+      effort: null,
+      permissionMode: PermissionMode.Bypass,
+    });
+    assert.equal(roomOf(app.threads.getState()), Room.Home);
+    assert.equal(app.launch.getState().returned?.text, REQUEST);
+    assert.match(app.toasts.getState().items[0]?.text ?? "", /Could not set game access/);
   });
 
   it("the made game takes its placeholder's place at once, while its chat is still opening", async () => {

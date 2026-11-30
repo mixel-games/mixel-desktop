@@ -599,15 +599,16 @@ export interface ComposerModel extends ComposerModelView {
 }
 
 async function bindPickedHarness(
-  threadId: string | undefined,
+  thread: { id: string; meta: ThreadMeta } | null,
   previous: string | null,
   key: string,
   onError: (error: unknown) => void,
 ) {
   const engine = parseModelKey(key).engine;
-  if (!threadId || !isStudioHarness(engine) || parseModelKey(previous).engine === engine) return true;
+  const hasGame = thread?.meta.kind === ThreadKind.Game && Boolean(thread.meta.project);
+  if (!hasGame || !isStudioHarness(engine) || parseModelKey(previous).engine === engine) return true;
   try {
-    await window.studio.setPermissionMode(threadId, null, engine);
+    await window.studio.setPermissionMode(thread.id, null, engine);
     return true;
   } catch (error) {
     onError(error);
@@ -684,7 +685,7 @@ export function useComposerModel({
   const sendRoles = view.roles;
 
   const pickModel = async (key: string): Promise<void> => {
-    if (!(await bindPickedHarness(studio ? undefined : thread?.id, selected, key, onAccessError))) return;
+    if (!(await bindPickedHarness(thread, selected, key, onAccessError))) return;
     trackModelPick({ key, previousKey: selected, choices, engines });
     setModelKey(key);
     setEffort((current) => effortOnModelPick(storage, studio, key, current));

@@ -18,6 +18,8 @@ import type { GameUpdate } from "../../shared/game-library.ts";
 import { HarnessState } from "../../shared/protocol.ts";
 import type { GameName } from "../../shared/game-project.ts";
 import { t } from "../../shared/i18n.ts";
+import type { PermissionMode } from "../../shared/permissions.ts";
+import { isStudioHarness } from "../../shared/providers.ts";
 import type { Bootstrap, ConversationRecord, GameProject, StudioApi } from "../../shared/studio-api.ts";
 import { UiEvent } from "../../shared/ui-events.ts";
 import {
@@ -239,7 +241,7 @@ export interface Studio {
 
 /** How a game's chat is opened: something to do with the chat first, and the way the selection is made. */
 export interface OpenHooks {
-  beforeOpen?: (record: ConversationRecord) => void;
+  beforeOpen?: (record: ConversationRecord) => Promise<ConversationRecord>;
   open?: (select: () => void) => void;
   /** Load the game into Live too: a game home just made. Opening a game otherwise starts nothing. */
   start?: boolean;
@@ -252,6 +254,8 @@ export interface LaunchInput {
   /** The model key home's composer had (`engine::model`), and its effort. */
   modelKey: string | null;
   effort: string | null;
+  /** Access explicitly picked for this launch's harness. */
+  permissionMode?: PermissionMode;
   /** A folder chosen at home; the games folder when absent. */
   parent?: string;
 }
@@ -613,12 +617,12 @@ async function enterProject(
   let record: ConversationRecord;
   try {
     record = await api.threadForGame(name);
+    if (beforeOpen) record = await beforeOpen(record);
   } catch (error) {
     notifyProblem(notify)(error);
     return null;
   }
   stores.threads.setState((state) => threadAdded(state, record), true);
-  beforeOpen?.(record);
   // A game started here is Live's from now: its stage waits for the page rather than offering Play.
   if (start) stores.threads.setState((state) => liveIdentified(state, { project: name, error: null }), true);
   open(() => {
@@ -725,7 +729,17 @@ async function launchGame(ctx: StudioContext, input: LaunchInput): Promise<void>
       }),
     );
     const record = await enterProject(ctx, game.name, {
-      beforeOpen: (opened) => keepComposerChoice(storage, opened.id, input),
+      beforeOpen: async (opened) => {
+        const { engine } = parseModelKey(input.modelKey);
+        let record = opened;
+        if (input.permissionMode && isStudioHarness(engine)) {
+          await api.setPermissionMode(opened.id, null, engine);
+          await api.setPermissionMode(opened.id, input.permissionMode, engine);
+          record = await api.threadForGame(game.name);
+        }
+        keepComposerChoice(storage, record.id, input);
+        return record;
+      },
       start: true,
     });
     if (!record) {
