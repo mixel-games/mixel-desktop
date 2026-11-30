@@ -12,16 +12,20 @@ The selected provider receives the context required for your request. This can i
 tool results, and project files or screenshots used by the agent. Provider accounts and requests
 follow the provider's own terms and privacy practices.
 
+Signing in to Mixel also makes the models available to your membership visible in the project's
+model menu. Selecting a Mixel model sends the conversation context to Mixel. Requests to edit a
+project can also send relevant project files. The platform reserves credits and settles usage
+against the signed-in Mixel account. Your account shows your balance and billing history.
+
 ## Web and publishing
 
-Account, discovery, and policy links open on the [Mixel website](https://mixel.games/). The optional
-Publisher uses its own sign-in and prepares a web build for upload and review when you request it.
-Its package is distributed separately.
+The desktop account menu uses your Mixel session to look up membership, available credits,
+and friends when the service is enabled. The optional Publisher prepares a web build for upload
+and review when you request it.
 
 ## Play
 
-The source preview runs local games in Live and opens discovery in the browser. The upstream Genex
-account and hosted workspace are disabled.
+Local games run in Live. Play loads the Mixel game catalog and opens eligible games inside Studio.
 
 ## Analytics and shared build metrics
 
@@ -29,8 +33,11 @@ The Mixel preview disables the upstream desktop analytics and build-metrics uplo
 
 ## Send feedback
 
-The upstream feedback upload path is disabled. If you choose to contact support, review any logs
-or screenshots before attaching them.
+The sidebar feedback form checks whether your Mixel account can submit a report directly.
+Direct reports include your description, the current screen, app version and operating system.
+The form lets you include diagnostic logs or recent chat as separate choices. When direct
+submission is unavailable, Studio can open an email draft containing your description for you
+to review and send to Mixel support.
 
 See [Mixel's website privacy policy](https://mixel.games/privacy) for the website and service.
 Use [Mixel support](mailto:support@auth.mixel.games) for privacy questions.

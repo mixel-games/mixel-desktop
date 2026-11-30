@@ -45,6 +45,7 @@ export const ENGINE_LABELS: Readonly<Record<string, string>> = {
   [EngineId.Cursor]: "Cursor",
   [EngineId.Antigravity]: "Antigravity",
   [EngineId.Genex]: "Genex",
+  [EngineId.Mixel]: "Mixel",
 };
 
 /** The three jobs, in the order the roles page shows them. */
@@ -80,6 +81,7 @@ const SESSION_ENGINES: readonly string[] = [
   EngineId.Cursor,
   EngineId.Antigravity,
   EngineId.Genex,
+  EngineId.Mixel,
 ];
 
 /** Session engines: the delegated ones, and the others that hold a session (`SESSION_ENGINES`). */

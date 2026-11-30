@@ -8,7 +8,7 @@ export function workspaceAccount(upstream: () => GenexAccount): GenexAccount {
   if (identity.genexWorkspaceEnabled) return upstream();
   const signedOut = async (): Promise<GenexAccountView> => ({ status: GenexAccountStatus.SignedOut });
   const unavailable = async (): Promise<never> => {
-    throw new Error(t("Manage your NewGames account in your browser."));
+    throw new Error(t("Manage your Mixel account in your browser."));
   };
   return {
     view: signedOut,

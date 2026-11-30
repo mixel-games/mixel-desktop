@@ -9,6 +9,7 @@ import {
   verifyDeepSeekNode,
 } from "../src/substrate/engines/deepseek-runtime-cache.mjs";
 import { packDesktopReferences } from "./deepseek-desktop-assets.mjs";
+import { shareScopedZod } from "./deepseek-scoped-zod.mjs";
 import { copyDeepSeekTree } from "../src/substrate/engines/deepseek-copy-tree.mjs";
 
 const version = "0.2.3-alpha.2";
@@ -71,6 +72,7 @@ export async function vendorDeepSeek(root, resources, required, cacheRoot) {
       assertPhysical: assertDeepSeekPhysicalPath,
       excludeRoot: "node-win-x64",
     });
+    await shareScopedZod(temp, JSON.parse(lock).packages);
     await packDesktopReferences(temp);
     await copyFile(nodeFile, path.join(temp, "node.exe"));
     await copyFile(path.join(source, "Node-LICENSE.txt"), path.join(temp, "Node-LICENSE.txt"));

@@ -136,15 +136,7 @@ export function SidebarFriends({ onPlayMode }: { onPlayMode: (play: boolean) => 
   const waiting = usePeople(waitingRequests);
   const friends = useMemo(() => sidebarFriends({ me, friends: page }, online), [me, page, online]);
   const friendsShown = usePlay((s) => s.view.page === PlayPage.Friends);
-  // Scrolled, the rows fade out under the heading, as the games do under the chrome above them.
-  const [scrolled, setScrolled] = useState(false);
-  const [folded, setFolded] = useState(readFolded);
-  const listId = useId();
   if (!friends) return null;
-  const toggleFolded = (): void => {
-    rememberFolded(!folded);
-    setFolded(!folded);
-  };
   const openFriends = (): void => {
     onPlayMode(true);
     studio().play.showFriends();
@@ -152,6 +144,23 @@ export function SidebarFriends({ onPlayMode }: { onPlayMode: (play: boolean) => 
   const openProfile = (id: string): void => {
     onPlayMode(true);
     studio().play.showProfile(id);
+  };
+  return <FriendsRail waiting={waiting} friendsShown={friendsShown} openFriends={openFriends} hasRows={friends.length > 0}>
+    {friends.map(friend => <FriendRow key={friend.id} friend={friend} online={online} onOpen={openProfile} />)}
+  </FriendsRail>;
+}
+
+/** The shared rail owns folding, accessibility and navigation in both workspaces. */
+export function FriendsRail({waiting = 0, friendsShown, openFriends, hasRows, children}: {
+  waiting?: number; friendsShown: boolean; openFriends: () => void; hasRows: boolean; children: React.ReactNode;
+}) {
+  // Scrolled, the rows fade out under the heading, as the games do under the chrome above them.
+  const [scrolled, setScrolled] = useState(false);
+  const [folded, setFolded] = useState(readFolded);
+  const listId = useId();
+  const toggleFolded = (): void => {
+    rememberFolded(!folded);
+    setFolded(!folded);
   };
   return (
     <section className="sidebar-friends" aria-label={WORDS.friends} data-sidebar-friends>
@@ -172,9 +181,9 @@ export function SidebarFriends({ onPlayMode }: { onPlayMode: (play: boolean) => 
           )}
           <Icon name="arrow-up-right" size={13} className="sidebar-friends-arrow" />
         </button>
-        {friends.length > 0 && <FoldButton folded={folded} controls={listId} onToggle={toggleFolded} />}
+        {hasRows && <FoldButton folded={folded} controls={listId} onToggle={toggleFolded} />}
       </div>
-      {friends.length > 0 && (
+      {hasRows && (
         <div className="sidebar-friends-body" id={listId} data-folded={folded} inert={folded}>
           <div className="sidebar-friends-list" data-scrolled={scrolled}>
             <div
@@ -182,9 +191,7 @@ export function SidebarFriends({ onPlayMode }: { onPlayMode: (play: boolean) => 
               onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 0)}
             >
               <div className="sidebar-games">
-                {friends.map((friend) => (
-                  <FriendRow key={friend.id} friend={friend} online={online} onOpen={openProfile} />
-                ))}
+                {children}
               </div>
             </div>
             <span className="sidebar-fade" aria-hidden="true" />

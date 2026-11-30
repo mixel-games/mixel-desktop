@@ -120,8 +120,8 @@ describe("background work in the chat", () => {
       [{ state: "stopped", stoppedBy: "person" }, "stopped"],
       [{ state: "stopped", stoppedBy: "agent" }, "stopped"],
       [{ state: "timed_out" }, "stopped at its time limit"],
-      [{ state: "stopped", stoppedBy: "quit" }, "stopped when Genex closed"],
-      [{ state: "interrupted" }, "stopped when Genex closed"],
+      [{ state: "stopped", stoppedBy: "quit" }, "stopped when Mixel Studio closed"],
+      [{ state: "interrupted" }, "stopped when Mixel Studio closed"],
       [{ state: "stopped", stoppedBy: "scope_ended" }, "stopped when its work ended"],
       [{ state: "succeeded", durationMs: 65 * MINUTE_MS }, "finished · 1 h 5 min"],
       [{ state: "succeeded", durationMs: 5_000 }, "finished · under a minute"],
@@ -261,12 +261,12 @@ describe("background work in the chat", () => {
 
   it("a missing permission is one line offering Open Privacy settings for each pane", () => {
     const [screen] = linesOf([access(1, ["screen"])], EntryAction.AppAccess);
-    assert.equal(screen?.text, "Genex can't see app windows yet: allow Screen Recording for Genex in System Settings.");
+    assert.equal(screen?.text, "Mixel Studio can't see app windows yet: allow Screen Recording for Mixel Studio in System Settings.");
     assert.deepEqual(screen?.appAccess, ["screen"]);
     const [both] = linesOf([access(1, ["screen", "accessibility"])], EntryAction.AppAccess);
     assert.equal(
       both?.text,
-      "Genex can't see app windows yet: allow Screen Recording and Accessibility for Genex in System Settings.",
+      "Mixel Studio can't see app windows yet: allow Screen Recording and Accessibility for Mixel Studio in System Settings.",
     );
     assert.deepEqual(both?.appAccess, ["screen", "accessibility"]);
     assert.equal(TRANSCRIPT_WORDS.openPrivacySettings, "Open Privacy settings");

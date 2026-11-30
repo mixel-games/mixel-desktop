@@ -137,7 +137,7 @@ const MESSAGE = {
   NoPinHere: (label: string) =>
     `Genex has no download of ${label} for this computer. Install it yourself, then check again.`,
   NotGrantedYet: (folder: string) =>
-    `Genex is still giving its sandbox access to ${folder}. Try again once the agents' current work has finished, or restart Genex.`,
+    `Mixel Studio is still giving its sandbox access to ${folder}. Try again once the agents' current work has finished, or restart Mixel Studio.`,
   NoSpace: "Not enough space for the pinned runtime and staging copy",
   UnsafeArchive: "Unsafe runtime archive",
 } as const;

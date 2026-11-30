@@ -435,7 +435,9 @@ export function resolveComposerModel(input: {
   const choices = [...(input.choices ?? toChoices(input.engines))];
   const rereads = input.rereads ?? {};
   const resolved = resolveChoice(choices, input.modelKey);
-  const dropped = parseModelKey(input.modelKey).engine !== EngineId.DeepSeekHarness && noLongerOffered(resolved, choices, { engines: input.engines, rereads });
+  const savedEngine = parseModelKey(input.modelKey).engine;
+  const preserveSelection = savedEngine === EngineId.DeepSeekHarness || savedEngine === EngineId.Mixel;
+  const dropped = !preserveSelection && noLongerOffered(resolved, choices, { engines: input.engines, rereads });
   const choice = dropped ? (autoChoice(choices) ?? sameProviderChoice(resolved, choices) ?? resolved) : resolved;
   if (choice && !choices.some((row) => row.key === choice.key)) choices.push(choice);
   const selected = choice?.key ?? null;

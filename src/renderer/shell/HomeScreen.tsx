@@ -37,6 +37,7 @@ import { nativeViewsUp } from "../play/play-model.ts";
 import type { ShellChrome } from "./use-shell-chrome.ts";
 import { HomeBackdropButton } from "./HomeBackdropButton.tsx";
 import { HomeFolderChip } from "./HomeFolderChip.tsx";
+import { MixelTemplateMenu } from "./MixelTemplateMenu.tsx";
 import { StatusOrb } from "../ui/StatusOrb.tsx";
 
 /** Home's words. */
@@ -183,6 +184,7 @@ function HomeScreen({
               onInspect={(inspection) => dialogs.dispatch({ type: "picked", inspection })}
               onProblem={(words) => app.notify(words, ToastTone.Error)}
             />
+            <MixelTemplateMenu app={app} {...(location && {parent:location.dir})}/>
             {/* Only while the box is empty or still holds a suggestion: it never replaces the user's words. */}
             <button
               type="button"

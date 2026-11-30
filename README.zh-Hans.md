@@ -112,6 +112,7 @@ npm run studio:dev -- start --profile readme-demo --providers fixture --fixture 
 
 | Agent | 连接方式 | 在工程中使用 |
 | --- | --- | --- |
+| **Mixel Agent 与平台模型** | 登录 Mixel 账号，模型菜单会列出当前会员可用的型号。 | 在 Mixel 分组选择模型。普通问答可续接对话，工程修改可读写当前项目，费用按 Mixel 积分结算。 |
 | **Codex** | 安装 Codex CLI 并用自己的账号登录。在「设置 → 模型提供方」确认连接。 | 在游戏聊天的模型菜单中选择 Codex 模型。 |
 | **DeepSeek Harness** | 在「设置 → 模型提供方」添加自己的 DeepSeek API 密钥。真实请求使用你的 DeepSeek API 余额。 | 从同一个菜单中选择 DeepSeek Harness 模型。 |
 
@@ -130,7 +131,7 @@ npm run studio:dev -- start --profile readme-demo --providers fixture --fixture 
 | 集成 | Windows 预览版的使用方式 |
 | --- | --- |
 | **HTML、JavaScript、Three.js** | 打开本地网页工程，用选定的 Agent 编辑，在「实时」中试玩网页构建。 |
-| **Unreal Engine、Unity、Godot、Roblox Studio** | 仓库保留了上游连接器的源码。各引擎的接入方式见 [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does)。这些原生插件未列入 Windows 预览版已审核的插件目录。 |
+| **Local Blender、Godot、Roblox Studio、Unity、Unreal Engine** | 在「插件」里启用本机所用编辑器的连接器，按照详情页完成配置后，可在工程中使用。 |
 | **Tripo、Meshy** | 在 [Tripo](https://www.tripo3d.ai/) 或 [Meshy](https://www.meshy.ai/) 中生成模型，导出 GLB 后作为工程素材使用。两项工具是独立服务。 |
 
 把 GLB 放进工程的 `assets/` 或 `public/assets/`，先在「素材」中预览，再从游戏场景引用并在「实时」里检查大小、朝向和光照。

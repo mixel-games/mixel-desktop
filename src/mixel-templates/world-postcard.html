@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>云关海岸护照 · Mixel World</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:20px;background:#12393d;color:#163d3a;font:16px/1.55 system-ui,sans-serif}
+main{width:min(100%,690px);background:#f7f0d9;border-radius:6px;padding:clamp(18px,4vw,35px);box-shadow:0 10px 45px #05262780}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font:700 clamp(25px,5vw,44px)/1.15 Georgia,serif;margin:4px 0 6px}p{margin:6px 0 14px}small{letter-spacing:.09em}
+#map{height:clamp(230px,42vh,355px);position:relative;overflow:hidden;border:2px solid #44746b;border-radius:3px;background:repeating-radial-gradient(ellipse at 110% 95%,transparent 0 17px,#fdf6d245 18px 19px,transparent 20px 27px),linear-gradient(130deg,#d2dfa4 0 34%,#adc98d 35% 48%,#f4d898 49% 52%,#81cabc 53% 62%,#5fa89f 63% 100%)}
+.place{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);min-height:42px;background:#fff8df;border:1px solid #486d5e;border-radius:4px;color:#233c32;padding:5px 11px;box-shadow:2px 3px 0 #335b4b55;cursor:pointer;font:600 15px system-ui}
+.place[aria-current=true]{background:#233f34;color:#fff4c9}.place:disabled:not([aria-current=true]){opacity:.6;cursor:default}button:focus-visible{outline:3px solid #bf5323;outline-offset:3px}
+#stamps{display:flex;gap:8px;list-style:none;padding:0;margin:15px 0;flex-wrap:wrap}#stamps li{border:2px dashed #b4ab8d;padding:4px 9px;border-radius:25px;color:#766d55}#stamps li.collected{border:2px solid #aa472c;color:#973c29;transform:rotate(-3deg)}
+footer button{font:inherit;border:1px solid #5f725c;background:transparent;padding:4px 12px;border-radius:4px;color:inherit;cursor:pointer}#status{font-weight:600}
+</style></head>
+<body><main><header><div><small>MIXEL WORLD · 云关</small><h1>海岸护照</h1></div><span id="traveller">访客护照</span></header>
+<p>沿相连的小路走访三处地标，再回海岸码头交回护照。选择地图上亮起的地名即可移动。</p>
+<div id="map" role="group" aria-label="云关步行地图"></div>
+<ul id="stamps" aria-label="护照邮戳"></ul>
+<footer><span id="status" role="status"></span><button id="reset" type="button">重新出发</button></footer></main>
+<script>
+// Edit the names, connections and stamp designs to build another World walking tour.
+const landmarks = [
+  {name:"海岸码头",stamp:"",x:20,y:76,roads:[1,2]},
+  {name:"云关拱门",stamp:"云纹",x:24,y:22,roads:[0,3]},
+  {name:"海风集市",stamp:"海螺",x:54,y:62,roads:[0,3]},
+  {name:"望潮灯塔",stamp:"灯火",x:80,y:25,roads:[1,2]},
+];
+const map=document.querySelector("#map"), stamps=document.querySelector("#stamps"), status=document.querySelector("#status");
+let position=0, visited=new Set(), finished=false;
+const buttons=landmarks.map((place,index)=>{
+  const button=document.createElement("button");button.type="button";button.className="place";button.textContent=place.name;
+  button.style.setProperty("--x",place.x+"%");button.style.setProperty("--y",place.y+"%");
+  button.onclick=()=>move(index);map.append(button);return button;
+});
+function render(message){
+  buttons.forEach((button,index)=>{button.disabled=finished||!landmarks[position].roads.includes(index);button.setAttribute("aria-current",String(index===position));});
+  stamps.replaceChildren(...landmarks.slice(1).map((place,i)=>{const item=document.createElement("li");const got=visited.has(i+1);item.textContent=(got?"✓ ":"○ ")+place.stamp;item.classList.toggle("collected",got);return item;}));
+  status.textContent=message+" · "+visited.size+"/3 枚邮戳";
+}
+function move(next){
+  if(finished||!landmarks[position].roads.includes(next))return;
+  position=next;if(next!==0)visited.add(next);
+  finished=next===0&&visited.size===3;
+  render(finished?"环线完成，欢迎回港":visited.size===3?"邮戳集齐，沿小路回码头":"已到"+landmarks[next].name);
+}
+function reset(){position=0;visited=new Set();finished=false;render("从海岸码头出发");}
+document.querySelector("#reset").onclick=reset;reset();
+// Official Mixel players can supply the resident. The local preview works as a guest.
+if(window.MIXEL){Promise.resolve().then(()=>window.MIXEL.init()).then(({player})=>{
+  if(player?.signedIn&&typeof player.name==="string")document.querySelector("#traveller").textContent=player.name+"的护照";
+  window.MIXEL.ready({title:"云关海岸护照"});
+}).catch(()=>{});}
+</script></body></html>

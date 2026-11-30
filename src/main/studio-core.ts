@@ -18,6 +18,7 @@ import { cp, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, sta
 import os from "node:os";
 import path from "node:path";
 import { sandboxBesidePlugins } from "./core/boot-side-by-side.ts";
+import { withMixelCraft } from "./mixel-craft.ts";
 import {
   assistAvailable,
   assistUnderWay,
@@ -100,7 +101,10 @@ import { latestBuildPreview } from "../substrate/build-preview.ts";
 import { ContextPreferences } from "../substrate/context-settings.ts";
 import type { GenexLaneDeps } from "../substrate/engines/genex.ts";
 import { CodexEngine } from "../substrate/engines/codex.ts";
+import { runMixelHarnessSession } from "./core/mixel-harness-session.ts";
+import type { NativeMixelTurn } from "./core/mixel-paid-edit.ts";
 import { DeepSeekHarnessEngine } from "../substrate/engines/deepseek-harness.ts";
+import { MixelEngine } from "../substrate/engines/mixel.ts";
 import { prepareDeepSeekVaultRoot } from "../substrate/engines/deepseek-session-vault.mjs";
 import { windowsDeepSeekTaskRoot } from "../substrate/engines/deepseek-task-paths.ts";
 import { OllamaSidecar } from "../substrate/engines/ollama.ts";
@@ -155,6 +159,7 @@ import { DesignBoardService } from "./core/design-board.ts";
 import { ChatPermissionService } from "./core/chat-permissions.ts";
 import { ConnectionService } from "./core/connections.ts";
 import { ConversationService } from "./core/conversation.ts";
+import { settleWithin } from "./app-lifecycle.ts";
 import { DelegationService } from "./core/delegation.ts";
 import { GameFileService } from "./core/game-files.ts";
 import { nameFromIdea, nameGame } from "./core/game-naming.ts";
@@ -270,6 +275,11 @@ export type { PreviewConsoleEntry, PreviewPixelStats, PreviewPort };
 
 export { SUBSCRIPTION_ENGINES, layoutFor, type StudioLayout, type StudioSettings };
 
+/**
+ * How long a message or a Resume made while the agents start waits for them before it is refused:
+ * a Windows sandbox came up three minutes after the window in the field.
+ */
+const AGENTS_START_WAIT_MS = 5 * MINUTE_MS;
 /** A harness silent this long is wedged, and the watchdog restores it. */
 const HARNESS_HEARTBEAT_TIMEOUT_MS = 10 * MINUTE_MS;
 /** This many harness exits inside the window is a crash loop: the studio rewinds instead of restarting. */
@@ -442,6 +452,7 @@ export interface StudioCoreOptions {
    */
   genexReviewFixtureSignedIn?: boolean;
   reviewedPublisherOnly?: boolean;
+  mixelPluginService?: PluginRegistry["mixelService"];
   renderGameCover?: (surface: string, seed: number) => Promise<string>;
   /** Computer control (`desktop-control.ts`): absent where no desktop driver can be reached, and in tests. */
   desktop?: DesktopControl;
@@ -459,7 +470,7 @@ export interface StudioCoreOptions {
   openPage?: (url: string) => unknown;
   engines?: Engine[];
   studioProvidersOnly?: boolean;
-  /** Offline official guides from the installed app, separate from editable project skills. */
+  /** This build's unpacked, read-only Mixel skill library. */
   mixelCraftRoot?: string;
   /** Directory with the staged, pinned DeepSeek SDK, sidecar, and Node runtime. */
   deepSeekRuntime?: string;
@@ -876,6 +887,7 @@ export class StudioCore {
       },
       assertHarnessRoot: (...args) => core.#assertHarnessRoot(...args),
       afterTurnEnds: (threadId) => void core.#afterFixWork(threadId),
+      untilAgentsStarted: () => core.#untilAgentsStarted(),
       assertNoLinkBelow: (...args) => core.#assertNoLinkBelow(...args),
       cancelConnectorCalls: (...args) => core.#cancelConnectorCalls(...args),
       capabilityFacts: (...args) => core.#connections.capabilityFacts(...args),
@@ -895,9 +907,6 @@ export class StudioCore {
       },
       get started() {
         return core.#started;
-      },
-      get agentsStarting() {
-        return core.#agentsStarting;
       },
       get toolRegistryRevision() {
         return core.#connections.revision;
@@ -1343,6 +1352,9 @@ export class StudioCore {
       (id, method, args, binding, invocation) => this.pluginServices.call(id, method, args, binding, invocation),
     );
     this.plugins.reviewedPublisherOnly = this.options.reviewedPublisherOnly === true;
+    this.plugins.mixelService = this.options.mixelPluginService;
+    if (this.plugins.reviewedPublisherOnly)
+      this.plugins.reviewedPublisherRelease = path.join(this.options.paths.resources, "reviewed", "newgames-publish");
     const nativePlugins = this.#nativeServices();
     this.#nativePlugins = nativePlugins;
     this.plugins.nativeService = (manifest, directory, method, args, binding, invocation) =>
@@ -1383,6 +1395,7 @@ export class StudioCore {
     if (!this.plugins.reviewedPublisherOnly) this.plugins.hostAccount = genexPluginAccount(this.options.genexStand);
     this.plugins.onChange = (c) => {
       this.emit(UiEvent.PluginsChanged, c);
+      if (c.id === "mixel") this.emit(UiEvent.EnginesChanged,{engine:EngineId.Mixel});
       this.#connections.changed();
     };
     this.plugins.consent = (id, tool, args, binding, signal, options) =>
@@ -1751,6 +1764,8 @@ export class StudioCore {
     this.engines.setPreferredOrder([EngineId.Codex]);
   }
 
+  readonly #mixelChatTurns = new WeakSet<PluginBinding>();
+
   #defaultEngines(): Engine[] {
     const engines: Engine[] = [
       new CodexEngine({
@@ -1761,6 +1776,21 @@ export class StudioCore {
       }),
     ];
     const runtime = this.options.deepSeekRuntime;
+    if (this.options.mixelPluginService) engines.push(new MixelEngine({
+      models: () => this.plugins.action("mixel","models",{}),
+      edit: async (directory,threadId,args,signal) => {
+        const meta=(await this.store.getRecord(threadId))?.metadata;
+        if (!meta || typeof meta.project !== "string") throw new Error("当前工程不可用。");
+        const binding={project:meta.project,directory,threadId};
+        this.#mixelChatTurns.add(binding);
+        try {
+          await this.assertMixelEdit(binding,false);
+          return await this.plugins.tool("mixel__edit",args,binding,signal);
+        } finally {
+          this.#mixelChatTurns.delete(binding);
+        }
+      },
+    }));
     if (runtime) {
       engines.push(
         new DeepSeekHarnessEngine({
@@ -1781,6 +1811,51 @@ export class StudioCore {
       );
     }
     return engines;
+  }
+
+  async prepareMixelNativeTurn(binding: PluginBinding, signal: AbortSignal): Promise<NativeMixelTurn> {
+    await this.assertMixelEdit(binding);
+    const runtime=this.options.deepSeekRuntime;
+    if(!runtime || !this.options.deepSeekRuntimeCheck)throw Error("缺少经校验的 Mixel 工程执行器。");
+    await this.options.deepSeekRuntimeCheck();
+    signal.throwIfAborted();
+    return async ({accountId, model, prompt, providerFetch, signal}) => {
+      await this.assertMixelEdit(binding);
+      return runMixelHarnessSession(this.layout.engineHomes, {
+        accountId, thread: binding.threadId!, directory: binding.directory, model,
+      }, async ({home, scope, resume}) => {
+        const engine = new DeepSeekHarnessEngine({
+          engineHome:home,model,apiKey:async()=>scope,providerFetch,
+          gameGuidance: request => withMixelCraft(request, this.options.mixelCraftRoot),
+          sandboxWorker:this.options.deepSeekSandboxWorker,verifyRuntime:this.options.deepSeekRuntimeCheck,
+          dataRoot:this.options.paths.userData,taskHomesRoot:windowsDeepSeekTaskRoot(this.options.paths.userData),
+          protectedPaths:this.#protectedPaths(),nodePath:path.join(runtime,"node.exe"),
+          helperPath:path.join(runtime,"helper.mjs"),sdkEntry:path.join(runtime,"sdk.mjs"),
+        });
+        try {
+          return await engine.delegate({cwd: binding.directory, model, prompt, signal, resume});
+        } finally {
+          await engine.dispose();
+        }
+      });
+    };
+  }
+
+  async mixelMessageId(binding:PluginBinding) {
+    await this.assertMixelEdit(binding,false);
+    const events=await this.store.listEvents(binding.threadId!);
+    const message=events.findLast(event=>event.data.type==="messages" && event.data.messages.some(item=>item.role==="user"));
+    if(!message)throw Error("请从当前工程发送一条新的修改要求。");
+    return message.id;
+  }
+
+  async assertMixelEdit(binding: PluginBinding, writable = true) {
+    if (!this.#mixelChatTurns.has(binding)) throw new Error("请在聊天模型菜单选择 Mixel 托管模型，再发送修改要求。");
+    if (!binding.threadId || binding.observe || binding.hook) throw new Error("请从当前工程的聊天窗口发起修改。");
+    await this.#permissions.assertMixelEdit(binding.project,binding.threadId,writable);
+    const game = this.games.dirFor(binding.project);
+    if (path.relative(await realpath(game),await realpath(binding.directory))) throw new Error("所选工程已变化。");
+    await this.assertProjectAllowed(game);
   }
 
   #createHarnessHost(): HarnessHost {
@@ -1836,6 +1911,15 @@ export class StudioCore {
     } finally {
       if (this.#agentsStarting === settled) this.#agentsStarting = null;
     }
+  }
+
+  /**
+   * Wait for the agents' start in flight, up to `AGENTS_START_WAIT_MS`. A start that fails or runs
+   * past it leaves the caller's own refusal (harness_not_running).
+   */
+  async #untilAgentsStarted(): Promise<void> {
+    const starting = this.#agentsStarting;
+    if (starting) await settleWithin(starting, AGENTS_START_WAIT_MS, undefined);
   }
 
   async #start(bootReason: BootReason, options: { resetHarness?: boolean }): Promise<void> {
@@ -2479,10 +2563,11 @@ export class StudioCore {
     const allowed = (real: string) => this.#assertLocationAllowed(real);
     const where = options.parent === undefined ? {} : { parent: options.parent, allowed };
     const waiting = options.provisional === true ? { provisional: true } : {};
-    const ready = await this.#readyProject(await this.games.create(title, { ...where, ...waiting }));
+      const ready = await this.#readyProject(await this.games.create(title, { ...where, ...waiting,
+        ...(options.mixelTemplate !== undefined && {mixelTemplate:options.mixelTemplate}) }));
     // The folder as it was made, once its repository exists: while it still matches, the game has
     // no kind yet (`scaffoldStamp`), and it waits for its first build.
-    const game = await this.games.rememberScaffold(ready.name);
+      const game = options.mixelTemplate ? ready : await this.games.rememberScaffold(ready.name);
     await this.threadForGame(game.name);
     return game;
   }
@@ -3382,6 +3467,8 @@ export class StudioCore {
   }
 
   async #resumeAutopilot(runId: string): Promise<void> {
+    // A Resume pressed as the app reopens on a paused build waits for the agents, as a send does.
+    await this.#untilAgentsStarted();
     const loopPredatesResume =
       this.host.state === HarnessState.Ready && !this.host.hasCapability(HarnessCapability.Autopilot);
     if (loopPredatesResume) throw new CodedError(ResumeRefusal.Unsupported, MESSAGE.resumeUnsupported());

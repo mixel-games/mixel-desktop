@@ -2,6 +2,55 @@
 import type { LocaleCatalog } from "./messages.ts";
 
 export default {
+  "Feedback copied. Paste it into your email.": "内容をコピーしました。メール本文に貼り付けてください。",
+  "Opening Mixel Studio": "Mixel Studio を開いています",
+  "Friends are not available yet.": "フレンド機能はまだ利用できません",
+  "Email support": "メールで問い合わせる",
+  "Copy the address into your email app.": "メールアプリにアドレスをコピーしてください。",
+  "Setting up {product}": "{product}をセットアップ中",
+  "{product} needs your OK to set up": "{product}のセットアップには許可が必要です",
+  "Windows wouldn’t start {product}’s protected space.": "Windowsで{product}の保護スペースを起動できませんでした。",
+  "{product}’s protected space needs an update": "{product}の保護スペースを更新する必要があります",
+  "Windows doesn’t let {product}’s agents sign in on this PC. Set up allows it.": "このPCでは、Windowsが{product}のエージェントのサインインを許可していません。「セットアップ」で許可します。",
+  "Starting {product}": "{product}を起動中",
+  "Moving your {product} files": "{product}のファイルを移動しています",
+  "To {folder}. {product} reopens when it’s done.": "移動先：{folder}。終わると{product}がもう一度開きます。",
+  "{product} couldn’t finish moving its files": "{product}のファイルを最後まで移動できませんでした",
+  "{product} can’t find its files": "{product}のファイルが見つかりません",
+  "{product} couldn’t start": "{product}を起動できませんでした",
+  "The part of {product} that runs your agents didn’t start.": "エージェントを動かす{product}の仕組みが起動しませんでした。",
+  "{product} {version} is ready and may fix this.": "{product} {version}の準備ができました。これで直るかもしれません。",
+  "A new version of {product} is ready and may fix this.": "{product}の新しいバージョンの準備ができました。これで直るかもしれません。",
+  "Mixel credits": "Mixel クレジット",
+  "Use your Mixel account to chat, edit the current project with hosted models, and find games.": "Mixel アカウントでチャット、ホスト型モデルによるプロジェクトの編集、ゲームの検索ができます。",
+  "Credits reserved for ongoing work: {credits}": "実行中のタスクの予約分：{credits} クレジット",
+  "Locked credits: {credits}": "ロック中：{credits} クレジット",
+  "Chat and edit the current project": "チャットとプロジェクト編集",
+  "See which hosted models your membership can use in project chat.": "プロジェクトのチャットで選べるモデルを表示します。",
+  "Find published games by title or category.": "タイトルやカテゴリで公開ゲームを探します。",
+  "Could not load friends. Retry": "フレンドを読み込めません。再試行",
+  "Project templates": "プロジェクトのテンプレート",
+  "Remix · Tide Courier": "Remix · 潮の配達人",
+  "Mixel World · Coastal Passport": "Mixel World · 海辺のパスポート",
+  "Party · Two-player Tic-Tac-Toe": "パーティー · ふたりの三目並べ",
+  "Mixel creation models": "Mixel 制作モデル",
+  "Check available Mixel models": "利用できる制作モデルを確認",
+  "Search public Mixel games": "Mixel の公開ゲームを検索",
+  "Questions are billed for the model reply. Project tasks can share relevant source and are billed separately by usage.": "通常の質問はモデルの応答に使った分だけ精算します。プロジェクトの作業では必要なソースを共有し、作業分を別途精算します。",
+  "No models are currently available for this account.": "このアカウントで利用可能なモデルは現在ありません。",
+  "Mixel creation is temporarily unavailable. Try again later.": "Mixel の制作サービスは現在利用できません。しばらくしてから再度お試しください。",
+  "Refresh": "更新",
+  Membership: "会員特典",
+  "Mixel credit history": "AI クレジットの履歴",
+  "No games found": "ゲームが見つかりません",
+  Menu: "メニュー",
+  "Sign in to Mixel in browser": "ブラウザーで Mixel にログイン",
+  "Mixel credits available: {credits}": "Mixel の利用可能クレジット {credits}",
+  "Check this code in your browser": "ブラウザーでこのコードを確認してください",
+  "Mixel could not be reached. Please try again.": "Mixel に接続できませんでした。もう一度お試しください。",
+  "Mixel returned an invalid sign-in response.": "Mixel のログイン応答が無効です。",
+  "The sign-in request expired. Please try again.": "ログインリクエストの期限が切れました。もう一度お試しください。",
+  "Mixel sign-in was declined.": "Mixel へのログインが拒否されました。",
   "Allow full access": "フルアクセスを許可",
   "Full access": "フルアクセス",
   "Edit this project": "プロジェクト内を編集",
@@ -36,9 +85,9 @@ export default {
   "Feedback is unavailable in this build.": "このビルドではフィードバックを送信できません。",
   "Install the reviewed Publisher included with this build, then turn it on.":
     "このビルドに付属する審査済みの Publisher をインストールし、有効にしてください。",
-  "Manage your NewGames account in your browser.": "NewGames アカウントはブラウザーで管理します。",
-  "Open a Web game and choose NewGames in its toolbar. Connect your account, prepare an export, then upload a private candidate.":
-    "Web ゲームを開き、ツールバーで NewGames を選びます。アカウントを接続し、エクスポートを準備して、非公開の候補版をアップロードしてください。",
+  "Manage your Mixel account in your browser.": "Mixel アカウントはブラウザーで管理します。",
+  "Open a Web game and choose Mixel in its toolbar. Connect your account, prepare an export, then upload a private candidate.":
+    "Web ゲームを開き、ツールバーで Mixel を選びます。アカウントを接続し、エクスポートを準備して、非公開の候補版をアップロードしてください。",
   "Open account": "アカウントを開く",
   "Request review when your private preview is ready.": "非公開プレビューを確認してから審査を申請してください。",
   "Set up publishing": "公開設定",
@@ -1483,7 +1532,7 @@ export default {
   "Fit every asset": "すべてのアセットを表示",
   "Fit everything": "全体を表示",
   "Tidy up": "整える",
-  "Genex is drawing": "Genex が描いています",
+  "Mixel Studio is drawing": "Mixel Studio が描いています",
   "You pay for what it uses from your Genex credits, up to this limit.":
     "使った分だけGenexのクレジットから支払います。この上限を超えることはありません。",
   "Your own {plan} plan answers your next Play in Unreal, on this computer. No Genex credits are spent; your plan's limits apply, answers come slower, and voices stay practice.":
@@ -1595,7 +1644,7 @@ export default {
   "Genex account": "Genexアカウント",
   "Genex adds the starter's missing files and keeps every file that is there":
     "Genexはスターターに足りないファイルを追加し、既存のファイルはすべて残します",
-  "Genex already keeps its files there.": "Genexはすでにそこにファイルを保存しています。",
+  "Mixel Studio already keeps its files there.": "Mixel Studioはすでにそこにファイルを保存しています。",
   "Genex answered with something Studio can’t read.": "GenexからStudioが読み取れない応答が返ってきました。",
   "Genex authorization expired. Reconnect the Genex plugin before uploading.":
     "Genexの認証が期限切れです。アップロードする前にGenexプラグインを再接続してください。",
@@ -1610,8 +1659,8 @@ export default {
   "Genex can't read {file} as Roblox Studio's settings, so it changes no settings file. Turn Studio's MCP server on in Studio: {clicks}.":
     "Genexは{file}をRoblox Studioの設定として読み込めないため、設定ファイルは変更しません。Studioで自分でMCPサーバーをオンにしてください：{clicks}。",
   "Genex can't save a new project in that folder.": "Genexはそのフォルダーに新しいプロジェクトを保存できません。",
-  "Genex can't see app windows yet: allow {panes} for Genex in System Settings.":
-    "Genexはまだアプリのウィンドウを見られません。システム設定で、Genexに{panes}を許可してください。",
+  "Mixel Studio can't see app windows yet: allow {panes} for Mixel Studio in System Settings.":
+    "Mixel Studioはまだアプリのウィンドウを見られません。システム設定で、Mixel Studioに{panes}を許可してください。",
   "Genex can't take back this project's set-up here, so the link stays.":
     "Genexはここではこのプロジェクトのセットアップを取り消せないため、リンクはそのまま残ります。",
   "Genex can’t find its files": "Genexのファイルが見つかりません",
@@ -1631,7 +1680,7 @@ export default {
   "Genex couldn't tell whether {app} was free, so the newer version didn't come back. Try again in a moment.":
     "Genexは{app}が空いているか確認できなかったため、新しいバージョンは戻りませんでした。少ししてからもう一度試してください。",
   "Genex couldn’t finish moving its files": "Genexのファイルを最後まで移動できませんでした",
-  "Genex couldn’t make that folder private to you.": "Genexはそのフォルダーをあなた専用にできませんでした。",
+  "Mixel Studio couldn’t make that folder private to you.": "Mixel Studioはそのフォルダーをあなた専用にできませんでした。",
   "Genex couldn’t read that picture. Try another.": "Genexはその画像を読み込めませんでした。別の画像を試してください。",
   "Genex couldn’t start": "Genexを起動できませんでした",
   "Genex couldn’t take the deletion right now. Nothing was deleted; try again later.":
@@ -2045,8 +2094,8 @@ export default {
   "It merges into your build when the lead integrates this part.":
     "メインエージェントがこのパートを統合すると、ビルドに追加されます。",
   "It needs macOS {version} or later.": "macOS {version}以降が必要です。",
-  "It never uses password managers, Windows Settings, password prompts or Genex.":
-    "パスワードマネージャー、Windowsの設定、パスワード入力画面、Genexは決して操作しません。",
+  "It never uses password managers, Windows Settings, password prompts or Mixel Studio.":
+    "パスワードマネージャー、Windowsの設定、パスワード入力画面、Mixel Studioは決して操作しません。",
   "It ran into an error": "エラーが発生しました",
   "It runs at Genex's moments: {steps}; those steps don't ask you first.":
     "Genexの次のタイミングで実行されます：{steps}。これらのステップは事前に確認しません。",
@@ -2347,7 +2396,7 @@ export default {
   "Move {size} to {folder}?": "{size}を{folder}に移動しますか？",
   Moved: "マウスを動かしました",
   "Moved {actor}": "{actor}を移動しました",
-  "Moving Genex’s files isn’t available here.": "ここではGenexのファイルを移動できません。",
+  "Moving Mixel Studio’s files isn’t available here.": "ここではMixel Studioのファイルを移動できません。",
   "Moving the mouse": "マウスを動かしています",
   "Moving your Genex files": "Genexのファイルを移動しています",
   "Moving {actor}": "{actor}を移動しています",
@@ -2468,8 +2517,8 @@ export default {
   "No such account: {account}": "そのアカウントはありません：{account}",
   "No supported UI colors found. Choose a Genex token file or a VS Code color theme.":
     "対応するUIカラーが見つかりません。Genexのトークンファイルか、VS Codeのカラーテーマを選んでください。",
-  "No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex.":
-    "ロック解除されたシステムキーリングがありません。GNOME KeyringかKWalletを起動してロックを解除し、Genexを再起動してください。",
+  "No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio.":
+    "ロック解除されたシステムキーリングがありません。GNOME KeyringかKWalletを起動してロックを解除し、Mixel Studioを再起動してください。",
   "Nobody answered": "誰も応答しませんでした",
   "Nobody else has this one.": "同じアバターはほかに誰も持っていません。",
   "Nobody named “{query}”.": "「{query}」という名前の人はいません。",
@@ -2839,8 +2888,8 @@ export default {
     "USBメモリではなく、このコンピューターの内蔵ドライブを選んでください。",
   "Pick a folder on this computer, not on a network drive.":
     "ネットワークドライブではなく、このコンピューター上のフォルダーを選んでください。",
-  "Pick a folder outside Genex’s files, your games and Genex’s install.":
-    "Genexのファイル、ゲーム、Genexのインストール先の外にあるフォルダーを選んでください。",
+  "Pick a folder outside Mixel Studio’s files, your games and Mixel Studio’s install.":
+    "Mixel Studioのファイル、ゲーム、Mixel Studioのインストール先の外にあるフォルダーを選んでください。",
   "Pick a picture under 40 MB.": "40 MB未満の画像を選んでください。",
   "Pick a picture. It’s cropped to 16:9, like every cover.":
     "画像を選んでください。ほかのカバーと同じく16:9に切り抜かれます。",
@@ -3358,8 +3407,8 @@ export default {
     "このプロファイルではシークレットを保存できません：OSの認証情報へのアクセスがオフです。",
   "Secrets cannot be stored in this profile: Studio has no OS encryption here.":
     "このプロファイルではシークレットを保存できません：ここではStudioがOSの暗号化を使えません。",
-  "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex.":
-    "シークレットを保存できません：ロック解除されたシステムキーリングがありません。GNOME KeyringかKWalletを起動してロックを解除し、Genexを再起動してください。",
+  "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio.":
+    "シークレットを保存できません：ロック解除されたシステムキーリングがありません。GNOME KeyringかKWalletを起動してロックを解除し、Mixel Studioを再起動してください。",
   "See in Harness": "Harnessで見る",
   "See it": "見る",
   "See the exact edit": "実際の編集内容を見る",
@@ -3409,8 +3458,8 @@ export default {
   "Set up this game's Unity project": "このゲームのUnityプロジェクトをセットアップしてください",
   "Set up {name} for Genex.": "{name}をGenex用にセットアップします。",
   "Set up {project} after it ends.": "Loopが終わったら{project}をセットアップしてください。",
-  "Set up {project} for Genex · {game} now builds in {engine}":
-    "{project}をGenex用にセットアップしました · {game}は{engine}でつくるようになりました",
+  "Set up {project} for Mixel Studio · {game} now builds in {engine}":
+    "{project}をMixel Studio用にセットアップしました · {game}は{engine}でつくるようになりました",
   "Set {setting}": "{setting}を設定",
   "Setting Roblox Studio up for Genex.": "Roblox StudioをGenex用にセットアップしています。",
   "Setting the route": "ルートを設定しています",
@@ -3785,7 +3834,7 @@ export default {
     "そのフォルダーにはすでにファイルがあります。空のフォルダーを選んでください。",
   "That folder is no longer there. Choose another one.":
     "そのフォルダーはもうありません。別のフォルダーを選んでください。",
-  "That folder was gone when Genex restarted.": "Genexの再起動時に、そのフォルダーがなくなっていました。",
+  "That folder was gone when Mixel Studio restarted.": "Mixel Studioの再起動時に、そのフォルダーがなくなっていました。",
   "That isn't a server address. Enter one like http://127.0.0.1:5000/v1.":
     "サーバーのアドレスではありません。http://127.0.0.1:5000/v1のように入力してください。",
   "That isn’t a link to a GitHub repository.": "GitHubリポジトリへのリンクではありません。",
@@ -4050,8 +4099,8 @@ export default {
     "相手には、あなたからのカードつきでGenexのダウンロードページが届きます。相手が最初のゲームをつくると、あなたに{count}クレジットが入ります。",
   "They preferred the build before it.": "前のビルドのほうが良いと判断しました。",
   "They preferred this build to the one before it.": "前のビルドよりこちらのほうが良いと判断しました。",
-  "They run in Genex’s sandbox and can’t change your other games.":
-    "Genexのサンドボックスで実行されるので、ほかのゲームは変更できません。",
+  "They run in Mixel Studio’s sandbox and can’t change your other games.":
+    "Mixel Studioのサンドボックスで実行されるので、ほかのゲームは変更できません。",
   "They’re in {folder}. Connect that drive, then try again.":
     "ファイルは{folder}にあります。そのドライブを接続してから、もう一度試してください。",
   Thinking: "考え中",
@@ -4362,11 +4411,11 @@ export default {
   "Undo this change": "この変更を元に戻す",
   Undone: "取り消し済み",
   "Undone because {reason}.": "取り消した理由：{reason}。",
-  "Undone. {game} builds in {engine} again, and {project} is no longer set up for Genex.":
-    "元に戻しました。{game}はまた{engine}でつくるようになり、{project}のGenex用セットアップは解除されました。",
+  "Undone. {game} builds in {engine} again, and {project} is no longer set up for Mixel Studio.":
+    "元に戻しました。{game}はまた{engine}でつくるようになり、{project}のMixel Studio用セットアップは解除されました。",
   "Undone. {game} builds in {engine} again.": "元に戻しました。{game}はまた{engine}でつくるようになりました。",
-  "Undone. {game} is a web game again, and {project} is no longer set up for Genex.":
-    "元に戻しました。{game}はWebゲームに戻り、{project}のGenex用セットアップは解除されました。",
+  "Undone. {game} is a web game again, and {project} is no longer set up for Mixel Studio.":
+    "元に戻しました。{game}はWebゲームに戻り、{project}のMixel Studio用セットアップは解除されました。",
   "Undone. {game} is a web game again.": "元に戻しました。{game}はWebゲームに戻りました。",
   "Unexpected authorization URL": "予期しない認証URL",
   "Unity 6 isn't installed: see how to get it": "Unity 6がインストールされていません：入手方法を見る",
@@ -4614,7 +4663,7 @@ export default {
   "What's missing: {task}": "足りないもの：{task}",
   "When a session limit resets, a while after a model provider’s outage, or when Studio’s loop restarts, a paused build picks up where it left off, up to twice per build. A build you stop stays stopped, and one paused on a sign-in waits for you.":
     "セッションの上限がリセットされたとき、モデルプロバイダーの障害からしばらくたったとき、またはStudioのループが再起動したときに、一時停止中のビルドが中断したところから再開します（1つのビルドにつき最大2回）。自分で止めたビルドは止まったままで、サインイン待ちで止まったビルドはあなたを待ちます。",
-  "Where Genex keeps its files": "Genexがファイルを保存する場所",
+  "Where Mixel Studio keeps its files": "Mixel Studioがファイルを保存する場所",
   "Where the server runs": "サーバーの実行場所",
   "Where this game is saved": "このゲームの保存場所",
   "Where this game is saved: {folder}": "このゲームの保存場所：{folder}",
@@ -5145,7 +5194,7 @@ export default {
   "stopped background work": "バックグラウンド作業を止めました",
   "stopped by the lead": "メインエージェントが停止",
   "stopped by the lead — {why}": "メインエージェントが停止 — {why}",
-  "stopped when Genex closed": "Genexの終了時に停止",
+  "stopped when Mixel Studio closed": "Mixel Studioの終了時に停止",
   "stopped when its work ended": "担当の作業が終わったため停止",
   "stopped when the build paused or ended": "ビルドの一時停止・終了時に停止",
   "stopped — reason unavailable": "停止 — 理由は不明",
@@ -5689,8 +5738,8 @@ export default {
   "{project} isn’t answering in Unreal.": "{project}がUnrealで応答していません。",
   "{project} isn’t where it was. Choose it again in the Unreal panel.":
     "{project}が元の場所にありません。Unrealパネルでもう一度選んでください。",
-  "{project} stays set up for Genex: another game uses it.":
-    "{project}は別のゲームが使っているため、Genex用にセットアップしたままです。",
+  "{project} stays set up for Mixel Studio: another game uses it.":
+    "{project}は別のゲームが使っているため、Mixel Studio用にセットアップしたままです。",
   "{provider} accounts": "{provider}のアカウント",
   "{provider} is busy — trying again in {seconds}s": "{provider}が混み合っています。{seconds}秒後に再試行します",
   "{provider} models in the model picker": "モデル選択に表示する{provider}のモデル",
@@ -6082,8 +6131,8 @@ export default {
     "オンにすると、どのチャットのエージェントもアプリを使わせてほしいと頼めます。",
   "It asks before each app.": "アプリごとに先に確認します。",
   "It can click and type there.": "そのアプリでクリックや入力ができます。",
-  "It never uses password managers, System Settings, password prompts or Genex.":
-    "パスワードマネージャー、システム設定、パスワード入力画面、Genexは決して操作しません。",
+  "It never uses password managers, System Settings, password prompts or Mixel Studio.":
+    "パスワードマネージャー、システム設定、パスワード入力画面、Mixel Studioは決して操作しません。",
   "Let agents use your computer": "エージェントにコンピューターの使用を許可",
   "Let the agent do this with computer control?": "コンピューター操作でエージェントにこれをやってもらいますか？",
   "Let the agent see your screen in this chat?": "このチャットでエージェントに画面を見せますか？",

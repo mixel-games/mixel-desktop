@@ -67,6 +67,7 @@ export const EngineId = {
   ClaudeCode: "claude-code",
   Codex: "codex",
   DeepSeekHarness: "deepseek-harness",
+  Mixel: "mixel",
   Bonsai: "bonsai",
   Ollama: "ollama",
   OpenCode: "opencode",
@@ -80,7 +81,7 @@ export const EngineId = {
 } as const;
 export type EngineId = (typeof EngineId)[keyof typeof EngineId];
 
-export const STUDIO_HARNESSES = [EngineId.Codex, EngineId.DeepSeekHarness] as const;
+export const STUDIO_HARNESSES = [EngineId.Codex, EngineId.DeepSeekHarness, EngineId.Mixel] as const;
 
 export function isStudioHarness(id: unknown): id is (typeof STUDIO_HARNESSES)[number] {
   return STUDIO_HARNESSES.some((engine) => engine === id);
@@ -91,6 +92,7 @@ export function isStudioHarness(id: unknown): id is (typeof STUDIO_HARNESSES)[nu
  * each read is in the current language (main loads this table before it sets its language).
  */
 export const PROVIDERS = [
+  { id: EngineId.Mixel, label: "Mixel", subscription: false, login: "none", roles: "sessions", billing: "metered", signIn: null },
   {
     id: EngineId.ClaudeCode,
     label: "Claude Code",

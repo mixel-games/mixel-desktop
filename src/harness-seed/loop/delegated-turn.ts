@@ -23,6 +23,7 @@ import { askUser, recordInterviewQuestion } from "./interview-question.ts";
 import { afterLoopRunGrant, resumeAsked } from "./after-loop-run.ts";
 import { type LegSwitch, type SessionCall, steeredCall, type TurnSwitches } from "./chat-steer.ts";
 import { MessageFrom } from "./steer-delivery.ts";
+import { EngineId } from "./model-roles.ts";
 import { changesSettings } from "./steer-switch.ts";
 import { type DescribedEngine, endsTurnFor, switchedSettings, type TurnSettings } from "./turn-switch.ts";
 import { WorkersEnd } from "./workers/carry.ts";
@@ -279,6 +280,10 @@ async function afterDelegation(ctx: HarnessCtx, seat: Seat, delegation: Delegati
   const { turnId, engine } = options;
   const { callId, before, result } = delegation;
   await recordDelegateResult(ctx, turnId, callId, result);
+  if (engine === EngineId.Mixel && result.ok && result.mixelConversation) {
+    await sayInTurn(ctx, turnId, result.summary);
+    return { stopped: TurnStop.Done, round: 0, engine };
+  }
   await bookmarkSession(ctx, sessionOptions(seat), handoff.project, result);
   // Stop must not launch a recorded build or start a new preview health pass.
   if (result.stopReason === StopReason.Stopped) {
@@ -439,7 +444,11 @@ function sessionOptions(seat: Seat): DelegatedOptions {
 async function seatOf(ctx: HarnessCtx, options: DelegatedOptions, handoff: Handoff, start: SeatStart): Promise<Seat> {
   const asked = options.asked ?? null;
   const switches = asked !== null && Boolean(options.steer) && !options.runId;
-  const described = switches ? await ctx.call(HostMethod.EngineDescribe, {}).catch(() => []) : [];
+  // A switch away from a paid Mixel turn starts a separate turn with its own
+  // model and request identity. Avoid probing every local engine to answer it.
+  const described = options.engine === EngineId.Mixel
+    ? [{ id: EngineId.Mixel, label: "Mixel", supportsSessions: true }]
+    : switches ? await ctx.call(HostMethod.EngineDescribe, {}).catch(() => []) : [];
   const taken = switches ? asked : null;
   const engines = Array.isArray(described) ? described : [];
   return { options, handoff, ...start, asked: taken, described: engines, firstAsked: taken, ran: ranOn(options) };

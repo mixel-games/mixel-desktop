@@ -209,6 +209,7 @@ describe("Copy diagnostics", () => {
     registerSettingsIpc(handle, {
       core: { settings, updateSettings: async () => settings },
       diagnostics: async () => "the report",
+      feedbackAvailable: async () => true,
       feedback: async (payload) => {
         sent.push(payload);
       },

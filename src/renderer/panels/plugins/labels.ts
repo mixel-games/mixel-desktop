@@ -188,6 +188,7 @@ export const routerLine = (p: PluginInfo): { lead: string; tail: string } =>
 
 /** The line under a plugin's name in its row: Genex says what its switch does; any other its own description. */
 export function shownDescription(p: PluginInfo): string {
+  if (p.manifest.id === "mixel") return t("Use your Mixel account to chat, edit the current project with hosted models, and find games.");
   if (!isRouter(p)) return p.manifest.description;
   const { lead, tail } = routerLine(p);
   return `${lead} ${tail}`;
@@ -198,7 +199,7 @@ export function shownDescription(p: PluginInfo): string {
  * when there is one; any other its own description.
  */
 export function shownIntro(p: PluginInfo, accountName: string | null = null): string {
-  if (!isRouter(p)) return p.manifest.description;
+  if (!isRouter(p)) return shownDescription(p);
   return accountName ? GENEX_WORDS.router.connectedAs(accountName) : GENEX_WORDS.router.description;
 }
 

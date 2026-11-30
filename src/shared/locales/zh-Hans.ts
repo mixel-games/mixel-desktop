@@ -2,6 +2,55 @@
 import type { LocaleCatalog } from "./messages.ts";
 
 export default {
+  "Feedback copied. Paste it into your email.": "已复制反馈内容，请粘贴到邮件正文中。",
+  "Opening Mixel Studio": "正在打开 Mixel Studio",
+  "Friends are not available yet.": "好友功能暂未开放",
+  "Email support": "通过邮件反馈",
+  "Copy the address into your email app.": "请复制邮箱地址，在邮件应用中发送。",
+  "Setting up {product}": "正在设置 {product}",
+  "{product} needs your OK to set up": "{product} 需要你的同意才能完成设置",
+  "Windows wouldn’t start {product}’s protected space.": "Windows 未能启动 {product} 的受保护空间。",
+  "{product}’s protected space needs an update": "{product} 的受保护空间需要更新",
+  "Windows doesn’t let {product}’s agents sign in on this PC. Set up allows it.": "Windows 不允许 {product} 的智能体在这台电脑上登录。“设置”会允许它。",
+  "Starting {product}": "正在启动 {product}",
+  "Moving your {product} files": "正在移动你的 {product} 文件",
+  "To {folder}. {product} reopens when it’s done.": "目标：{folder}。完成后 {product} 会重新打开。",
+  "{product} couldn’t finish moving its files": "{product} 未能完成文件移动",
+  "{product} can’t find its files": "{product} 找不到它的文件",
+  "{product} couldn’t start": "{product} 无法启动",
+  "The part of {product} that runs your agents didn’t start.": "{product} 中运行智能体的部分没有启动。",
+  "{product} {version} is ready and may fix this.": "{product} {version} 已就绪，可能会修复这个问题。",
+  "A new version of {product} is ready and may fix this.": "新版 {product} 已就绪，可能会修复这个问题。",
+  "Mixel credits": "Mixel 积分",
+  "Use your Mixel account to chat, edit the current project with hosted models, and find games.": "登录 Mixel 账号后，可使用托管模型聊天、修改当前工程，也可以查找游戏。",
+  "Credits reserved for ongoing work: {credits}": "进行中的任务已预留 {credits} 积分",
+  "Locked credits: {credits}": "已锁定积分：{credits}",
+  "Chat and edit the current project": "对话与工程修改",
+  "See which hosted models your membership can use in project chat.": "查看当前账号在工程聊天中可选的平台模型。",
+  "Find published games by title or category.": "按标题或分类查找已发布的游戏。",
+  "Could not load friends. Retry": "好友列表加载失败，点击重试",
+  "Project templates": "工程模板",
+  "Remix · Tide Courier": "Remix · 潮汐货运",
+  "Mixel World · Coastal Passport": "Mixel World · 海岸护照",
+  "Party · Two-player Tic-Tac-Toe": "派对 · 双人井字棋",
+  "Mixel creation models": "Mixel 创作模型",
+  "Check available Mixel models": "查询账号可用的创作模型",
+  "Search public Mixel games": "搜索 Mixel 公开游戏",
+  "Questions are billed for the model reply. Project tasks can share relevant source and are billed separately by usage.": "普通问题按模型回复用量计费。操作工程时会按需分享相关源码，工程任务单独按用量结算。",
+  "No models are currently available for this account.": "当前账号暂无可用模型。",
+  "Mixel creation is temporarily unavailable. Try again later.": "平台创作服务暂时不可用，请稍后刷新。",
+  "Refresh": "刷新",
+  Membership: "会员权益",
+  "Mixel credit history": "AI 积分明细",
+  "No games found": "没有找到游戏",
+  Menu: "菜单",
+  "Sign in to Mixel in browser": "在浏览器中登录 Mixel",
+  "Mixel credits available: {credits}": "Mixel 可用积分 {credits}",
+  "Check this code in your browser": "在浏览器中核对设备码",
+  "Mixel could not be reached. Please try again.": "暂时无法连接 Mixel，请重试。",
+  "Mixel returned an invalid sign-in response.": "Mixel 返回了无效的登录响应。",
+  "The sign-in request expired. Please try again.": "登录请求已过期，请重试。",
+  "Mixel sign-in was declined.": "Mixel 登录请求已被拒绝。",
   "Select this harness again before changing access.": "请重新选择引擎，再更改权限。",
   "Stop the current turn before changing access.": "请先停止当前任务，再更改权限。",
   "Allow full access": "允许完全权限",
@@ -37,9 +86,9 @@ export default {
   "Feedback is unavailable in this build.": "此版本暂不支持提交反馈。",
   "Install the reviewed Publisher included with this build, then turn it on.":
     "安装随此版本提供并已审核的 Publisher，然后启用它。",
-  "Manage your NewGames account in your browser.": "在浏览器中管理你的 NewGames 账号。",
-  "Open a Web game and choose NewGames in its toolbar. Connect your account, prepare an export, then upload a private candidate.":
-    "打开一个网页游戏，在工具栏选择 NewGames。连接账号，准备导出，然后上传私密候选版本。",
+  "Manage your Mixel account in your browser.": "在浏览器中管理你的 Mixel 账号。",
+  "Open a Web game and choose Mixel in its toolbar. Connect your account, prepare an export, then upload a private candidate.":
+    "打开一个网页游戏，在工具栏选择 Mixel。连接账号，准备导出，然后上传私密候选版本。",
   "Open account": "打开账号页面",
   "Request review when your private preview is ready.": "确认私密预览无误后，再申请审核。",
   "Set up publishing": "设置发布工具",
@@ -1403,7 +1452,7 @@ export default {
   "Fit every asset": "显示全部素材",
   "Fit everything": "显示全部",
   "Tidy up": "整理",
-  "Genex is drawing": "Genex 正在画",
+  "Mixel Studio is drawing": "Mixel Studio 正在画",
   "You pay for what it uses from your Genex credits, up to this limit.":
     "游戏用多少，就从你的 Genex 积分里付多少，不超过这个上限。",
   "Your own {plan} plan answers your next Play in Unreal, on this computer. No Genex credits are spent; your plan's limits apply, answers come slower, and voices stay practice.":
@@ -1510,7 +1559,7 @@ export default {
   "Genex account": "Genex 账号",
   "Genex adds the starter's missing files and keeps every file that is there":
     "Genex 会补上初始模板缺少的文件，并保留已有的所有文件",
-  "Genex already keeps its files there.": "Genex 已经把文件存放在那里了。",
+  "Mixel Studio already keeps its files there.": "Mixel Studio 已经把文件存放在那里了。",
   "Genex answered with something Studio can’t read.": "Genex 返回了 Studio 无法读取的内容。",
   "Genex authorization expired. Reconnect the Genex plugin before uploading.":
     "Genex 授权已过期。上传前请重新连接 Genex 插件。",
@@ -1525,8 +1574,8 @@ export default {
   "Genex can't read {file} as Roblox Studio's settings, so it changes no settings file. Turn Studio's MCP server on in Studio: {clicks}.":
     "Genex 无法把 {file} 读取为 Roblox Studio 的设置，所以不会修改任何设置文件。请在 Studio 里开启 MCP 服务器：{clicks}。",
   "Genex can't save a new project in that folder.": "Genex 无法在该文件夹中保存新项目。",
-  "Genex can't see app windows yet: allow {panes} for Genex in System Settings.":
-    "Genex 还看不到应用窗口：请在系统设置中允许 Genex 使用{panes}。",
+  "Mixel Studio can't see app windows yet: allow {panes} for Mixel Studio in System Settings.":
+    "Mixel Studio 还看不到应用窗口：请在系统设置中允许 Mixel Studio 使用{panes}。",
   "Genex can't take back this project's set-up here, so the link stays.":
     "Genex 无法在这里撤回此项目的设置，所以关联会保留。",
   "Genex can’t find its files": "Genex 找不到它的文件",
@@ -1546,7 +1595,7 @@ export default {
   "Genex couldn't tell whether {app} was free, so the newer version didn't come back. Try again in a moment.":
     "Genex 无法判断 {app} 是否空闲，因此较新的版本没有恢复。请稍后重试。",
   "Genex couldn’t finish moving its files": "Genex 未能完成文件移动",
-  "Genex couldn’t make that folder private to you.": "Genex 无法将该文件夹设为仅你可访问。",
+  "Mixel Studio couldn’t make that folder private to you.": "Mixel Studio 无法将该文件夹设为仅你可访问。",
   "Genex couldn’t read that picture. Try another.": "Genex 无法读取这张图片。换一张试试。",
   "Genex couldn’t start": "Genex 无法启动",
   "Genex couldn’t take the deletion right now. Nothing was deleted; try again later.":
@@ -1928,8 +1977,8 @@ export default {
     "它未经审查员评判就合并了这个部分的成果。审查员只给分步骤制作的部分打分；这个部分是在一个会话中完成的。",
   "It merges into your build when the lead integrates this part.": "主智能体整合这个部分时，它会合入你的构建。",
   "It needs macOS {version} or later.": "需要 macOS {version} 或更高版本。",
-  "It never uses password managers, Windows Settings, password prompts or Genex.":
-    "它绝不会使用密码管理器、Windows 设置、密码弹窗或 Genex。",
+  "It never uses password managers, Windows Settings, password prompts or Mixel Studio.":
+    "它绝不会使用密码管理器、Windows 设置、密码弹窗或 Mixel Studio。",
   "It ran into an error": "遇到了错误",
   "It runs at Genex's moments: {steps}; those steps don't ask you first.":
     "它会在 Genex 的这些时刻运行：{steps}；这些步骤不会事先询问你。",
@@ -2224,7 +2273,7 @@ export default {
   "Move {size} to {folder}?": "要将 {size} 移动到 {folder} 吗？",
   Moved: "已移动鼠标",
   "Moved {actor}": "已移动 {actor}",
-  "Moving Genex’s files isn’t available here.": "此处无法移动 Genex 的文件。",
+  "Moving Mixel Studio’s files isn’t available here.": "此处无法移动 Mixel Studio 的文件。",
   "Moving the mouse": "正在移动鼠标",
   "Moving your Genex files": "正在移动你的 Genex 文件",
   "Moving {actor}": "正在移动 {actor}",
@@ -2336,8 +2385,8 @@ export default {
   "No such account: {account}": "没有这个账号：{account}",
   "No supported UI colors found. Choose a Genex token file or a VS Code color theme.":
     "未找到支持的 UI 颜色。请选择 Genex 令牌文件或 VS Code 颜色主题。",
-  "No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex.":
-    "没有可用的已解锁系统密钥环。请启动 GNOME Keyring 或 KWallet 并解锁，然后重启 Genex。",
+  "No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio.":
+    "没有可用的已解锁系统密钥环。请启动 GNOME Keyring 或 KWallet 并解锁，然后重启 Mixel Studio。",
   "Nobody answered": "无人回应",
   "Nobody else has this one.": "这个头像独一无二。",
   "Nobody named “{query}”.": "没有名为“{query}”的人。",
@@ -2679,8 +2728,8 @@ export default {
   Physics: "物理",
   "Pick a drive inside this computer, not a USB stick.": "请选择这台电脑内置的驱动器，而不是 USB 闪存盘。",
   "Pick a folder on this computer, not on a network drive.": "请选择这台电脑上的文件夹，而不是网络驱动器上的。",
-  "Pick a folder outside Genex’s files, your games and Genex’s install.":
-    "请选择 Genex 文件、你的游戏和 Genex 安装位置以外的文件夹。",
+  "Pick a folder outside Mixel Studio’s files, your games and Mixel Studio’s install.":
+    "请选择 Mixel Studio 文件、你的游戏和 Mixel Studio 安装位置以外的文件夹。",
   "Pick a picture under 40 MB.": "请选择小于 40 MB 的图片。",
   "Pick a picture. It’s cropped to 16:9, like every cover.": "选一张图片。和所有封面一样，它会裁成 16:9。",
   "Pick an empty folder or a drive. Genex makes a Genex folder in one that has files.":
@@ -3181,8 +3230,8 @@ export default {
     "无法在此配置文件中保存密钥：系统凭据访问已关闭。",
   "Secrets cannot be stored in this profile: Studio has no OS encryption here.":
     "无法在此配置文件中保存密钥：Studio 在这里无法使用系统加密。",
-  "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex.":
-    "无法保存密钥：没有可用的已解锁系统钥匙环。请启动 GNOME Keyring 或 KWallet 并解锁，然后重启 Genex。",
+  "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio.":
+    "无法保存密钥：没有可用的已解锁系统钥匙环。请启动 GNOME Keyring 或 KWallet 并解锁，然后重启 Mixel Studio。",
   "See in Harness": "在 Harness 中查看",
   "See it": "查看",
   "See the exact edit": "查看具体修改",
@@ -3231,8 +3280,8 @@ export default {
   "Set up this game's Unity project": "设置这个游戏的 Unity 项目",
   "Set up {name} for Genex.": "为 Genex 设置 {name}。",
   "Set up {project} after it ends.": "等 Loop 结束后再设置 {project}。",
-  "Set up {project} for Genex · {game} now builds in {engine}":
-    "已为 Genex 设置 {project} · {game} 现在在 {engine} 中制作",
+  "Set up {project} for Mixel Studio · {game} now builds in {engine}":
+    "已为 Mixel Studio 设置 {project} · {game} 现在在 {engine} 中制作",
   "Set {setting}": "设置 {setting}",
   "Setting Roblox Studio up for Genex.": "正在为 Genex 设置 Roblox Studio。",
   "Setting the route": "正在设置路线",
@@ -3585,7 +3634,7 @@ export default {
   "That file isn’t on this computer any more.": "该文件已不在这台电脑上。",
   "That folder already has files. Pick an empty one.": "该文件夹中已有文件。请选择一个空文件夹。",
   "That folder is no longer there. Choose another one.": "那个文件夹已经不在了。请换一个。",
-  "That folder was gone when Genex restarted.": "Genex 重启时，该文件夹已不存在。",
+  "That folder was gone when Mixel Studio restarted.": "Mixel Studio 重启时，该文件夹已不存在。",
   "That isn't a server address. Enter one like http://127.0.0.1:5000/v1.":
     "这不是服务器地址。请输入类似 http://127.0.0.1:5000/v1 的地址。",
   "That isn’t a link to a GitHub repository.": "这不是 GitHub 仓库的链接。",
@@ -3819,7 +3868,7 @@ export default {
     "对方会收到 Genex 下载页面和一张来自你的卡片。对方做出第一款游戏后，你将获得 {count} 积分。",
   "They preferred the build before it.": "他们认为上一个构建更好。",
   "They preferred this build to the one before it.": "他们认为这个构建比上一个更好。",
-  "They run in Genex’s sandbox and can’t change your other games.": "它们在 Genex 的沙盒中运行，无法更改你的其他游戏。",
+  "They run in Mixel Studio’s sandbox and can’t change your other games.": "它们在 Mixel Studio 的沙盒中运行，无法更改你的其他游戏。",
   "They’re in {folder}. Connect that drive, then try again.": "文件在 {folder} 中。请连接该驱动器，然后重试。",
   Thinking: "思考中",
   "Thinking details": "思考详情",
@@ -4102,11 +4151,11 @@ export default {
   "Undo this change": "撤销这项更改",
   Undone: "已撤销",
   "Undone because {reason}.": "已撤销，原因：{reason}。",
-  "Undone. {game} builds in {engine} again, and {project} is no longer set up for Genex.":
-    "已撤销。{game} 重新在 {engine} 中制作，{project} 也不再为 Genex 设置。",
+  "Undone. {game} builds in {engine} again, and {project} is no longer set up for Mixel Studio.":
+    "已撤销。{game} 重新在 {engine} 中制作，{project} 也不再为 Mixel Studio 设置。",
   "Undone. {game} builds in {engine} again.": "已撤销。{game} 重新在 {engine} 中制作。",
-  "Undone. {game} is a web game again, and {project} is no longer set up for Genex.":
-    "已撤销。{game} 重新变回网页游戏，{project} 也不再为 Genex 设置。",
+  "Undone. {game} is a web game again, and {project} is no longer set up for Mixel Studio.":
+    "已撤销。{game} 重新变回网页游戏，{project} 也不再为 Mixel Studio 设置。",
   "Undone. {game} is a web game again.": "已撤销。{game} 重新变回网页游戏。",
   "Unexpected authorization URL": "意外的授权 URL",
   "Unity 6 isn't installed: see how to get it": "未安装 Unity 6：查看如何获取",
@@ -4340,7 +4389,7 @@ export default {
   "What's missing: {task}": "还缺什么：{task}",
   "When a session limit resets, a while after a model provider’s outage, or when Studio’s loop restarts, a paused build picks up where it left off, up to twice per build. A build you stop stays stopped, and one paused on a sign-in waits for you.":
     "当会话额度重置、模型提供方故障一段时间后，或 Studio 循环重启时，暂停的构建会从中断处继续，每个构建最多两次。你手动停止的构建会保持停止，因登录而暂停的构建会等你处理。",
-  "Where Genex keeps its files": "Genex 的文件存放位置",
+  "Where Mixel Studio keeps its files": "Mixel Studio 的文件存放位置",
   "Where the server runs": "服务器运行位置",
   "Where this game is saved": "这个游戏的保存位置",
   "Where this game is saved: {folder}": "这个游戏的保存位置：{folder}",
@@ -4859,7 +4908,7 @@ export default {
   "stopped background work": "停止了后台任务",
   "stopped by the lead": "被主智能体停止",
   "stopped by the lead — {why}": "被主智能体停止——{why}",
-  "stopped when Genex closed": "Genex 关闭时已停止",
+  "stopped when Mixel Studio closed": "Mixel Studio 关闭时已停止",
   "stopped when its work ended": "所属工作结束时已停止",
   "stopped when the build paused or ended": "构建暂停或结束时停止",
   "stopped — reason unavailable": "已停止——原因不明",
@@ -5382,7 +5431,7 @@ export default {
   "{project} isn’t answering in Unreal.": "{project} 在 Unreal 中没有响应。",
   "{project} isn’t where it was. Choose it again in the Unreal panel.":
     "{project} 不在原来的位置了。请在 Unreal 面板中重新选择。",
-  "{project} stays set up for Genex: another game uses it.": "{project} 仍保留 Genex 设置：另一个游戏在使用它。",
+  "{project} stays set up for Mixel Studio: another game uses it.": "{project} 仍保留 Mixel Studio 设置：另一个游戏在使用它。",
   "{provider} accounts": "{provider} 账号",
   "{provider} is busy — trying again in {seconds}s": "{provider} 繁忙——{seconds} 秒后重试",
   "{provider} models in the model picker": "模型选择器中的 {provider} 模型",
@@ -5751,8 +5800,8 @@ export default {
   "Agents in any chat can then ask to use your apps.": "开启后，任何对话里的智能体都可以请求使用你的应用。",
   "It asks before each app.": "每个应用都会先问你。",
   "It can click and type there.": "它可以在里面点击和输入。",
-  "It never uses password managers, System Settings, password prompts or Genex.":
-    "它绝不会使用密码管理器、系统设置、密码弹窗或 Genex。",
+  "It never uses password managers, System Settings, password prompts or Mixel Studio.":
+    "它绝不会使用密码管理器、系统设置、密码弹窗或 Mixel Studio。",
   "Let agents use your computer": "允许智能体使用你的电脑",
   "Let the agent do this with computer control?": "允许智能体通过电脑控制完成这件事吗？",
   "Let the agent see your screen in this chat?": "允许智能体在这个对话里查看你的屏幕吗？",

@@ -10,6 +10,7 @@ import {
   type Ref,
   type RefObject,
 } from "react";
+import { EngineId } from "../../shared/providers.ts";
 import { t, tc } from "../../shared/i18n.ts";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx";
 import { PickerLabel, PickerSeparator, pickerRow } from "./PickerPanel.tsx";
@@ -672,6 +673,9 @@ export function ModelMenu({
             >
               {listRole && modelList(listRole)}
             </JobList>
+          )}
+          {selected && parseModelKey(selected.key).engine === EngineId.Mixel && (
+            <p className="px-2 pt-2 text-xs text-muted-foreground">{t("Questions are billed for the model reply. Project tasks can share relevant source and are billed separately by usage.")}</p>
           )}
         </PopoverContent>
       </Popover>

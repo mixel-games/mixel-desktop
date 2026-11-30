@@ -173,7 +173,7 @@ export class EngineRegistry {
    * stop the run.
    */
   async fallbackFor(failed: string, error: Pick<EngineError, "kind">, needs: FallbackNeeds = {}): Promise<string[]> {
-    if (this.#allowed && failed === EngineId.DeepSeekHarness) return [];
+    if (this.#allowed && (failed === EngineId.DeepSeekHarness || failed === EngineId.Mixel)) return [];
     if (error.kind === EngineFailureKind.ContextOverflow || error.kind === EngineFailureKind.Auth) return [];
     // A local engine is the only fallback that cannot itself be rate limited, and the only one
     // whose complete() runs a tool loop: a delegated engine's refuses tools.

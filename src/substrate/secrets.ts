@@ -39,7 +39,7 @@ const LOCKED_MESSAGE = {
   [SecretStorageIssue.OsCredentialsDisabled]: () => t("OS credential access is disabled for this process."),
   [SecretStorageIssue.EncryptionUnavailable]: () => t("OS encryption is unavailable; secret storage remains locked."),
   [SecretStorageIssue.NoKeyring]: () =>
-    t("No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex."),
+    t("No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio."),
 } as const satisfies Record<SecretStorageIssue, () => string>;
 
 /** The secret store is locked, and `issue` says why; nothing was written. */

@@ -14,14 +14,14 @@ import { DeepSeekHarnessEngine } from "../../src/substrate/engines/deepseek-harn
 import { pending } from "../../src/substrate/engines/deepseek-warm-selection.ts";
 import { coreLite } from "../helpers/core-lite.ts";
 
-test("internal feedback never collects logs or posts to Genex", async () => {
+test("invalid product feedback never collects logs or posts", async () => {
   let reads = 0;
   await assert.rejects(
     sendProductFeedback({}, () => {
       reads++;
       throw new Error("collected");
     }),
-    /unavailable/,
+    /Feedback needs its text/,
   );
   assert.equal(reads, 0);
 });
@@ -115,12 +115,12 @@ test("NewGames host never creates a Genex account, reads its credential, opens s
   const out = { status: GenexAccountStatus.SignedOut };
   assert.deepEqual(await account.view(), out);
   assert.equal(await account.token(), undefined);
-  await assert.rejects(account.signIn(), /NewGames/);
+  await assert.rejects(account.signIn(), /Manage your Mixel account in your browser/);
   await assert.rejects(
     account.build(() => {
       throw new Error("page callback ran");
     }),
-    /NewGames/,
+    /Manage your Mixel account in your browser/,
   );
   account.refused("synthetic");
   assert.deepEqual(await account.cancel(), out);

@@ -41,6 +41,8 @@ export const deepSeekAccountScope = (value: string) => createHash("sha256").upda
 
 interface Options {
   engineHome: string;
+  /** Game-specific instructions for hosted turns created outside the delegation service. */
+  gameGuidance?: (request: DelegateRequest) => DelegateRequest;
   protectedPaths: string[];
   nodePath: string;
   sdkEntry: string;
@@ -255,6 +257,7 @@ export class DeepSeekHarnessEngine implements Engine {
   }
 
   async delegate(request: DelegateRequest): Promise<DelegateResult> {
+    if (this.#options.gameGuidance) request = this.#options.gameGuidance(request);
     const stopped = new AbortController();
     let finish!: () => void;
     const closed = new Promise<void>((resolve) => {

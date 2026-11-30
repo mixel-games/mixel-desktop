@@ -285,6 +285,8 @@ export function isContextFailure(kind: string): boolean {
 }
 
 export interface DelegateResult {
+  /** The hosted model answered the person without opening the project for work. */
+  mixelConversation?: boolean;
   requestedModel?: string;
   cliVersion?: string;
   cliPath?: string;

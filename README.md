@@ -104,6 +104,7 @@ Open **Plugins → Skills → Studio** to search the official Mixel Skills. Prev
 
 | Agent | Connect | Use in a project |
 | --- | --- | --- |
+| **Mixel Agent and hosted models** | Sign in to your Mixel account. The model menu lists models available to your membership. | Select a model in the Mixel group. Questions use the conversation history. Edit requests can change the open project and draw on your Mixel credits. |
 | **Codex** | Install the Codex CLI and sign in with your own account. Confirm the connection in **Settings → Model Providers**. | Select a Codex model from the game chat's model menu. |
 | **DeepSeek Harness** | Add your DeepSeek API key in **Settings → Model Providers**. Live requests use your DeepSeek API balance. | Select a DeepSeek Harness model from the same menu. |
 
@@ -120,7 +121,7 @@ Switch models from the same game chat to hand off work on the same files. Studio
 | Integration | What to expect in the Windows preview |
 | --- | --- |
 | **HTML, JavaScript, and Three.js** | Open a local web project, work on it with the selected agent, and play the web build in **Live**. |
-| **Unreal Engine, Unity, Godot, and Roblox Studio** | The upstream connector sources are included. See [Genex Desktop](https://github.com/genex-games/genex-desktop#what-it-does) for each engine's setup and workflow. These native plugins are outside the reviewed Windows preview plugin catalog. |
+| **Local Blender, Godot, Roblox Studio, Unity and Unreal Engine** | Open Plugins to enable the connector for the editor installed on this computer. Check the connector's setup instructions before using it in a project. |
 | **Tripo and Meshy** | Generate a model in [Tripo](https://www.tripo3d.ai/) or [Meshy](https://www.meshy.ai/), export a GLB, and bring it into Studio as a project asset. The generators run as separate services. |
 
 For a model import, put the GLB in `assets/` or `public/assets/` and inspect it in **Assets**. Then reference the file from the scene and check its scale, orientation, and lighting in **Live**.

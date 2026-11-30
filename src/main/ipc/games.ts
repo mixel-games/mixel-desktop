@@ -49,6 +49,7 @@ export function registerGamesIpc(handle: IpcHandle, { core, runSummaryReader, pu
   handle("studio:game.create", async (payload) =>
     core.createGame(payload.title, {
       ...(payload.parent === undefined ? {} : { parent: payload.parent }),
+      ...(payload.mixelTemplate === undefined ? {} : { mixelTemplate: payload.mixelTemplate }),
       ...(payload.provisional === true ? { provisional: true } : {}),
     }),
   );

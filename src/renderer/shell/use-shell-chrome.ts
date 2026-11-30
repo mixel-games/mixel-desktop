@@ -140,7 +140,7 @@ function useChoosePlay(playOpen: boolean, { setPlayOpen, setPluginsOpen, setItem
   playNow.current = playOpen;
   const choosePlay = useCallback(
     (play: boolean, via?: PlayModeVia) => {
-      if (play && !identity.genexWorkspaceEnabled) return;
+      // Both workspaces provide Play; the active product chooses its own catalog.
       if (play) {
         setPluginsOpen(false);
         setItemsOpen(false);

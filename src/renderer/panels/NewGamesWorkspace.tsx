@@ -6,6 +6,7 @@ import { Icon } from "../ui/icons.tsx";
 import { studio } from "../state/studio.ts";
 import { notifyProblem } from "../state/toasts.ts";
 import { workspacePages } from "../../shared/workspace-links.ts";
+import { MixelWorkshopButton } from "./MixelWorkshopButton.tsx";
 
 /** The desktop hands off fixed public pages only. No project, cookie or token travels in a URL. */
 export function openNewGames(page: keyof typeof workspacePages): void {
@@ -36,20 +37,21 @@ export function NewGamesWorkspace(): JSX.Element {
   return (
     <div data-newgames-workspace className="space-y-4">
       <section className="settings-card grid gap-3 p-4">
-        <p>{t("Manage your NewGames account in your browser.")}</p>
+        <MixelWorkshopButton />
+        <p>{t("Manage your Mixel account in your browser.")}</p>
         <Button data-newgames-account onClick={() => openNewGames("account")}>
           {t("Open account")} <Icon name="arrow-up-right" size={14} />
         </Button>
       </section>
       <section data-publisher-guide className="settings-card grid gap-2 p-4">
-        <strong>NewGames Publisher</strong>
+        <strong>Mixel Publisher</strong>
         <p>{t("Install the reviewed Publisher included with this build, then turn it on.")}</p>
         <Button data-newgames-publisher-install disabled={busy || publisher?.enabled} onClick={() => void configure()}>
           {setupLabel}
         </Button>
         <p>
           {t(
-            "Open a Web game and choose NewGames in its toolbar. Connect your account, prepare an export, then upload a private candidate.",
+            "Open a Web game and choose Mixel in its toolbar. Connect your account, prepare an export, then upload a private candidate.",
           )}
         </p>
         <p>{t("Request review when your private preview is ready.")}</p>

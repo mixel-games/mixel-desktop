@@ -76,6 +76,8 @@ function engineChoices(
   runnable: ReadonlySet<string>,
 ): ModelChoice[] {
   const ready = isEngineReady(engine);
+  if (engine.id === EngineId.Mixel)
+    return ready ? engine.models.map(model => ({...subscriptionChoice(engine,model,true),tag:undefined})) : [];
   if (engine.id === EngineId.DeepSeekHarness && !ready && !checkingDeepSeekRuntime(engine)) {
     const row = subscriptionChoice(engine, defaultRow(engine), true);
     return [{ ...row, title: engine.status.remedy ?? engine.status.detail }];

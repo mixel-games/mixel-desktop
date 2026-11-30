@@ -2,6 +2,20 @@
 import type { LocaleCatalog } from "./messages.ts";
 
 export default {
+  "Setting up {product}": "{product} 설정 중",
+  "{product} needs your OK to set up": "{product} 설정에 허락이 필요해요",
+  "Windows wouldn’t start {product}’s protected space.": "Windows가 {product} 보호 공간을 시작하지 않았어요.",
+  "{product}’s protected space needs an update": "{product} 보호 공간을 업데이트해야 해요",
+  "Windows doesn’t let {product}’s agents sign in on this PC. Set up allows it.": "Windows가 이 PC에서 {product} 에이전트의 로그인을 막고 있어요. ‘설정하기’를 누르면 허용돼요.",
+  "Starting {product}": "{product} 시작 중",
+  "Moving your {product} files": "{product} 파일 옮기는 중",
+  "To {folder}. {product} reopens when it’s done.": "{folder} 폴더로 옮기고 있어요. 끝나면 {product}가 다시 열려요.",
+  "{product} couldn’t finish moving its files": "{product} 파일을 끝까지 옮기지 못했어요",
+  "{product} can’t find its files": "{product} 파일을 찾을 수 없어요",
+  "{product} couldn’t start": "{product}를 시작하지 못했어요",
+  "The part of {product} that runs your agents didn’t start.": "에이전트를 실행하는 {product} 구성 요소가 시작되지 않았어요.",
+  "{product} {version} is ready and may fix this.": "{product} {version} 버전이 준비됐어요. 이 문제가 해결될 수도 있어요.",
+  "A new version of {product} is ready and may fix this.": "{product} 새 버전이 준비됐어요. 이 문제가 해결될 수도 있어요.",
   "Allow full access": "전체 접근 허용",
   "Full access": "전체 접근",
   "Edit this project": "프로젝트 내 편집",
@@ -33,9 +47,9 @@ export default {
   "Feedback is unavailable in this build.": "이 빌드에서는 의견을 보낼 수 없습니다.",
   "Install the reviewed Publisher included with this build, then turn it on.":
     "이 빌드에 포함된 검토 완료 Publisher를 설치한 다음 활성화하세요.",
-  "Manage your NewGames account in your browser.": "브라우저에서 NewGames 계정을 관리하세요.",
-  "Open a Web game and choose NewGames in its toolbar. Connect your account, prepare an export, then upload a private candidate.":
-    "웹 게임을 열고 도구 모음에서 NewGames를 선택하세요. 계정을 연결하고 내보내기를 준비한 후 비공개 후보 버전을 업로드하세요.",
+  "Manage your Mixel account in your browser.": "브라우저에서 Mixel 계정을 관리하세요.",
+  "Open a Web game and choose Mixel in its toolbar. Connect your account, prepare an export, then upload a private candidate.":
+    "웹 게임을 열고 도구 모음에서 Mixel를 선택하세요. 계정을 연결하고 내보내기를 준비한 후 비공개 후보 버전을 업로드하세요.",
   "Open account": "계정 열기",
   "Request review when your private preview is ready.": "비공개 미리보기를 확인한 뒤 심사를 요청하세요.",
   "Set up publishing": "게시 설정",
@@ -1449,7 +1463,7 @@ export default {
   "Fit every asset": "모든 에셋 보기",
   "Fit everything": "전체 보기",
   "Tidy up": "정리",
-  "Genex is drawing": "Genex가 그리는 중",
+  "Mixel Studio is drawing": "Mixel Studio가 그리는 중",
   "You pay for what it uses from your Genex credits, up to this limit.":
     "게임이 쓴 만큼 Genex 크레딧으로 결제하고, 이 한도를 넘지 않아요.",
   "Your own {plan} plan answers your next Play in Unreal, on this computer. No Genex credits are spent; your plan's limits apply, answers come slower, and voices stay practice.":
@@ -1559,7 +1573,7 @@ export default {
   "Genex account": "Genex 계정",
   "Genex adds the starter's missing files and keeps every file that is there":
     "Genex가 스타터에 빠진 파일을 추가하고 기존 파일은 모두 그대로 둬요",
-  "Genex already keeps its files there.": "Genex가 이미 그곳에 파일을 보관하고 있어요.",
+  "Mixel Studio already keeps its files there.": "Mixel Studio가 이미 그곳에 파일을 보관하고 있어요.",
   "Genex answered with something Studio can’t read.": "Genex가 Studio가 읽을 수 없는 응답을 보냈어요.",
   "Genex authorization expired. Reconnect the Genex plugin before uploading.":
     "Genex 인증이 만료됐어요. 업로드하기 전에 Genex 플러그인을 다시 연결하세요.",
@@ -1574,8 +1588,8 @@ export default {
   "Genex can't read {file} as Roblox Studio's settings, so it changes no settings file. Turn Studio's MCP server on in Studio: {clicks}.":
     "Genex가 {file} 파일을 Roblox Studio 설정으로 읽을 수 없어서 설정 파일을 바꾸지 않아요. Studio에서 MCP 서버를 직접 켜세요: {clicks}.",
   "Genex can't save a new project in that folder.": "Genex는 이 폴더에 새 프로젝트를 저장할 수 없어요.",
-  "Genex can't see app windows yet: allow {panes} for Genex in System Settings.":
-    "Genex가 아직 앱 창을 볼 수 없어요. 시스템 설정에서 Genex에 {panes} 권한을 허용하세요.",
+  "Mixel Studio can't see app windows yet: allow {panes} for Mixel Studio in System Settings.":
+    "Mixel Studio가 아직 앱 창을 볼 수 없어요. 시스템 설정에서 Mixel Studio에 {panes} 권한을 허용하세요.",
   "Genex can't take back this project's set-up here, so the link stays.":
     "Genex가 여기서 이 프로젝트의 설정을 되돌릴 수 없어서 링크는 그대로 남아요.",
   "Genex can’t find its files": "Genex 파일을 찾을 수 없어요",
@@ -1595,7 +1609,7 @@ export default {
   "Genex couldn't tell whether {app} was free, so the newer version didn't come back. Try again in a moment.":
     "Genex가 {app}의 사용 가능 여부를 확인하지 못해서 새 버전이 돌아오지 않았어요. 잠시 후 다시 시도해 주세요.",
   "Genex couldn’t finish moving its files": "Genex 파일을 끝까지 옮기지 못했어요",
-  "Genex couldn’t make that folder private to you.": "Genex가 그 폴더를 나만 쓸 수 있게 만들지 못했어요.",
+  "Mixel Studio couldn’t make that folder private to you.": "Mixel Studio가 그 폴더를 나만 쓸 수 있게 만들지 못했어요.",
   "Genex couldn’t read that picture. Try another.": "Genex가 그 사진을 읽지 못했어요. 다른 사진을 써 보세요.",
   "Genex couldn’t start": "Genex를 시작하지 못했어요",
   "Genex couldn’t take the deletion right now. Nothing was deleted; try again later.":
@@ -1995,8 +2009,8 @@ export default {
   "It merges into your build when the lead integrates this part.":
     "메인 에이전트가 이 파트를 통합하면 빌드에 합쳐져요.",
   "It needs macOS {version} or later.": "macOS {version} 이상이 필요해요.",
-  "It never uses password managers, Windows Settings, password prompts or Genex.":
-    "비밀번호 관리자, Windows 설정, 비밀번호 입력 창, Genex는 절대 사용하지 않아요.",
+  "It never uses password managers, Windows Settings, password prompts or Mixel Studio.":
+    "비밀번호 관리자, Windows 설정, 비밀번호 입력 창, Mixel Studio는 절대 사용하지 않아요.",
   "It ran into an error": "오류가 발생했어요",
   "It runs at Genex's moments: {steps}; those steps don't ask you first.":
     "Genex의 다음 시점에 실행돼요: {steps}. 이 단계들은 미리 확인을 요청하지 않아요.",
@@ -2292,7 +2306,7 @@ export default {
   "Move {size} to {folder}?": "{folder} 폴더로 {size} 옮길까요?",
   Moved: "마우스를 움직였어요",
   "Moved {actor}": "{actor} 옮겼어요",
-  "Moving Genex’s files isn’t available here.": "여기서는 Genex 파일을 옮길 수 없어요.",
+  "Moving Mixel Studio’s files isn’t available here.": "여기서는 Mixel Studio 파일을 옮길 수 없어요.",
   "Moving the mouse": "마우스 움직이는 중",
   "Moving your Genex files": "Genex 파일 옮기는 중",
   "Moving {actor}": "{actor} 옮기는 중",
@@ -2408,8 +2422,8 @@ export default {
   "No such account: {account}": "그런 계정이 없어요: {account}",
   "No supported UI colors found. Choose a Genex token file or a VS Code color theme.":
     "지원되는 UI 색상을 찾지 못했어요. Genex 토큰 파일이나 VS Code 색상 테마를 고르세요.",
-  "No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex.":
-    "잠금 해제된 시스템 키링이 없어요. GNOME Keyring이나 KWallet을 실행해 잠금을 풀고 Genex를 다시 시작하세요.",
+  "No unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio.":
+    "잠금 해제된 시스템 키링이 없어요. GNOME Keyring이나 KWallet을 실행해 잠금을 풀고 Mixel Studio를 다시 시작하세요.",
   "Nobody answered": "응답 없음",
   "Nobody else has this one.": "다른 누구에게도 없는 아바타예요.",
   "Nobody named “{query}”.": "“{query}”라는 이름의 사람이 없어요.",
@@ -2765,8 +2779,8 @@ export default {
   Physics: "물리",
   "Pick a drive inside this computer, not a USB stick.": "USB 메모리 말고 이 컴퓨터 안에 있는 드라이브를 고르세요.",
   "Pick a folder on this computer, not on a network drive.": "네트워크 드라이브 말고 이 컴퓨터에 있는 폴더를 고르세요.",
-  "Pick a folder outside Genex’s files, your games and Genex’s install.":
-    "Genex 파일, 게임, Genex 설치 위치 밖에 있는 폴더를 고르세요.",
+  "Pick a folder outside Mixel Studio’s files, your games and Mixel Studio’s install.":
+    "Mixel Studio 파일, 게임, Mixel Studio 설치 위치 밖에 있는 폴더를 고르세요.",
   "Pick a picture under 40 MB.": "40MB 미만의 사진을 골라 주세요.",
   "Pick a picture. It’s cropped to 16:9, like every cover.": "사진을 골라 주세요. 다른 커버처럼 16:9로 잘려요.",
   "Pick an empty folder or a drive. Genex makes a Genex folder in one that has files.":
@@ -3277,8 +3291,8 @@ export default {
     "이 프로필에는 비밀 값을 저장할 수 없어요: OS 자격 증명 접근이 꺼져 있어요.",
   "Secrets cannot be stored in this profile: Studio has no OS encryption here.":
     "이 프로필에는 비밀 값을 저장할 수 없어요: 여기서는 Studio가 OS 암호화를 쓸 수 없어요.",
-  "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Genex.":
-    "비밀 값을 저장할 수 없어요: 잠금 해제된 시스템 키링이 없어요. GNOME Keyring이나 KWallet을 실행해 잠금을 해제한 뒤 Genex를 다시 시작해 주세요.",
+  "Secrets cannot be stored: no unlocked system keyring is available. Start GNOME Keyring or KWallet and unlock it, then restart Mixel Studio.":
+    "비밀 값을 저장할 수 없어요: 잠금 해제된 시스템 키링이 없어요. GNOME Keyring이나 KWallet을 실행해 잠금을 해제한 뒤 Mixel Studio를 다시 시작해 주세요.",
   "See in Harness": "Harness에서 보기",
   "See it": "보기",
   "See the exact edit": "정확한 수정 보기",
@@ -3328,8 +3342,8 @@ export default {
   "Set up this game's Unity project": "이 게임의 Unity 프로젝트를 설정하세요",
   "Set up {name} for Genex.": "{name} 프로젝트를 Genex용으로 설정하세요.",
   "Set up {project} after it ends.": "Loop가 끝나면 {project} 프로젝트를 설정하세요.",
-  "Set up {project} for Genex · {game} now builds in {engine}":
-    "{project} 프로젝트를 Genex용으로 설정했어요 · {game} 게임은 이제 {engine}에서 만들어져요",
+  "Set up {project} for Mixel Studio · {game} now builds in {engine}":
+    "{project} 프로젝트를 Mixel Studio용으로 설정했어요 · {game} 게임은 이제 {engine}에서 만들어져요",
   "Set {setting}": "{setting} 설정",
   "Setting Roblox Studio up for Genex.": "Genex에 맞게 Roblox Studio를 설정하고 있어요.",
   "Setting the route": "경로를 설정하는 중",
@@ -3693,7 +3707,7 @@ export default {
   "That file isn’t on this computer any more.": "그 파일은 이제 이 컴퓨터에 없어요.",
   "That folder already has files. Pick an empty one.": "그 폴더에는 이미 파일이 있어요. 빈 폴더를 고르세요.",
   "That folder is no longer there. Choose another one.": "그 폴더가 더 이상 없어요. 다른 폴더를 고르세요.",
-  "That folder was gone when Genex restarted.": "Genex가 다시 시작됐을 때 그 폴더가 없었어요.",
+  "That folder was gone when Mixel Studio restarted.": "Mixel Studio가 다시 시작됐을 때 그 폴더가 없었어요.",
   "That isn't a server address. Enter one like http://127.0.0.1:5000/v1.":
     "서버 주소가 아니에요. http://127.0.0.1:5000/v1처럼 입력하세요.",
   "That isn’t a link to a GitHub repository.": "GitHub 저장소 링크가 아니에요.",
@@ -3948,8 +3962,8 @@ export default {
     "상대방은 내 카드와 함께 Genex 다운로드 페이지를 받아요. 상대방이 첫 게임을 만들면 {count} 크레딧을 받아요.",
   "They preferred the build before it.": "이전 빌드가 더 낫다고 봤어요.",
   "They preferred this build to the one before it.": "이전 빌드보다 이 빌드가 더 낫다고 봤어요.",
-  "They run in Genex’s sandbox and can’t change your other games.":
-    "Genex 샌드박스에서 실행되며 다른 게임은 바꿀 수 없어요.",
+  "They run in Mixel Studio’s sandbox and can’t change your other games.":
+    "Mixel Studio 샌드박스에서 실행되며 다른 게임은 바꿀 수 없어요.",
   "They’re in {folder}. Connect that drive, then try again.":
     "파일은 {folder} 폴더에 있어요. 그 드라이브를 연결한 다음 다시 시도하세요.",
   Thinking: "생각 중",
@@ -4248,11 +4262,11 @@ export default {
   "Undo this change": "이 변경 되돌리기",
   Undone: "되돌림",
   "Undone because {reason}.": "되돌린 이유: {reason}.",
-  "Undone. {game} builds in {engine} again, and {project} is no longer set up for Genex.":
-    "되돌렸어요. {game} 게임은 다시 {engine}에서 만들어지고, {project} 프로젝트는 더 이상 Genex용으로 설정되어 있지 않아요.",
+  "Undone. {game} builds in {engine} again, and {project} is no longer set up for Mixel Studio.":
+    "되돌렸어요. {game} 게임은 다시 {engine}에서 만들어지고, {project} 프로젝트는 더 이상 Mixel Studio용으로 설정되어 있지 않아요.",
   "Undone. {game} builds in {engine} again.": "되돌렸어요. {game} 게임은 다시 {engine}에서 만들어져요.",
-  "Undone. {game} is a web game again, and {project} is no longer set up for Genex.":
-    "되돌렸어요. {game} 게임은 다시 웹 게임이 됐고, {project} 프로젝트는 더 이상 Genex용으로 설정되어 있지 않아요.",
+  "Undone. {game} is a web game again, and {project} is no longer set up for Mixel Studio.":
+    "되돌렸어요. {game} 게임은 다시 웹 게임이 됐고, {project} 프로젝트는 더 이상 Mixel Studio용으로 설정되어 있지 않아요.",
   "Undone. {game} is a web game again.": "되돌렸어요. {game} 게임은 다시 웹 게임이에요.",
   "Unexpected authorization URL": "예상하지 못한 인증 URL",
   "Unity 6 isn't installed: see how to get it": "Unity 6이 설치되어 있지 않아요: 받는 방법 보기",
@@ -4494,7 +4508,7 @@ export default {
   "What's missing: {task}": "빠진 것: {task}",
   "When a session limit resets, a while after a model provider’s outage, or when Studio’s loop restarts, a paused build picks up where it left off, up to twice per build. A build you stop stays stopped, and one paused on a sign-in waits for you.":
     "세션 한도가 초기화되거나, 모델 제공자 장애 후 잠시 지나거나, Studio 루프가 다시 시작되면 일시 정지된 빌드가 멈춘 곳부터 다시 이어가요(빌드당 최대 두 번). 직접 멈춘 빌드는 그대로 멈춰 있고, 로그인 때문에 멈춘 빌드는 내가 로그인할 때까지 기다려요.",
-  "Where Genex keeps its files": "Genex가 파일을 보관하는 곳",
+  "Where Mixel Studio keeps its files": "Mixel Studio가 파일을 보관하는 곳",
   "Where the server runs": "서버 실행 위치",
   "Where this game is saved": "이 게임이 저장된 곳",
   "Where this game is saved: {folder}": "이 게임이 저장된 곳: {folder}",
@@ -5020,7 +5034,7 @@ export default {
   "stopped background work": "백그라운드 작업을 멈췄어요",
   "stopped by the lead": "메인 에이전트가 중지함",
   "stopped by the lead — {why}": "메인 에이전트가 중지함 — {why}",
-  "stopped when Genex closed": "Genex가 닫혀서 중지됨",
+  "stopped when Mixel Studio closed": "Mixel Studio가 닫혀서 중지됨",
   "stopped when its work ended": "맡은 작업이 끝나서 중지됨",
   "stopped when the build paused or ended": "빌드가 일시 정지되거나 끝나서 중지됨",
   "stopped — reason unavailable": "중지됨 — 이유를 알 수 없음",
@@ -5555,8 +5569,8 @@ export default {
   "{project} isn’t answering in Unreal.": "{project} 프로젝트가 Unreal에서 응답하지 않아요.",
   "{project} isn’t where it was. Choose it again in the Unreal panel.":
     "{project} 프로젝트가 원래 위치에 없어요. Unreal 패널에서 다시 선택하세요.",
-  "{project} stays set up for Genex: another game uses it.":
-    "{project} 프로젝트는 다른 게임이 쓰고 있어서 Genex용 설정을 유지해요.",
+  "{project} stays set up for Mixel Studio: another game uses it.":
+    "{project} 프로젝트는 다른 게임이 쓰고 있어서 Mixel Studio용 설정을 유지해요.",
   "{provider} accounts": "{provider} 계정",
   "{provider} is busy — trying again in {seconds}s": "{provider} 서버가 바빠요 — {seconds}초 후 다시 시도해요",
   "{provider} models in the model picker": "모델 선택기의 {provider} 모델",
@@ -5941,8 +5955,8 @@ export default {
     "그러면 모든 채팅의 에이전트가 앱을 사용하겠다고 요청할 수 있어요.",
   "It asks before each app.": "앱마다 먼저 물어봐요.",
   "It can click and type there.": "그 앱에서 클릭하고 입력할 수 있어요.",
-  "It never uses password managers, System Settings, password prompts or Genex.":
-    "비밀번호 관리자, 시스템 설정, 비밀번호 입력 창, Genex는 절대 사용하지 않아요.",
+  "It never uses password managers, System Settings, password prompts or Mixel Studio.":
+    "비밀번호 관리자, 시스템 설정, 비밀번호 입력 창, Mixel Studio는 절대 사용하지 않아요.",
   "Let agents use your computer": "에이전트의 컴퓨터 사용 허용",
   "Let the agent do this with computer control?": "에이전트가 컴퓨터 제어로 처리하게 할까요?",
   "Let the agent see your screen in this chat?": "이 채팅에서 에이전트가 화면을 보게 할까요?",

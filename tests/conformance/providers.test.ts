@@ -104,6 +104,7 @@ describe("provider table", () => {
       "claude-code": "subscription",
       codex: "subscription",
       "deepseek-harness": "metered",
+      mixel: "metered",
       bonsai: "local",
       ollama: "local",
       opencode: "metered",

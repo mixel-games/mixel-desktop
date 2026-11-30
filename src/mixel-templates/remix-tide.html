@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#123b42"><title>潮汐货运 · Tide Courier</title><link rel="icon" href="data:,">
+<style>
+:root{font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif;color:#e4f2e6;background:#102e37;color-scheme:dark;--rim:#426067;--teal:#85f0ca;--gold:#ffd087}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:clamp(5px,1.4vw,20px);background:radial-gradient(ellipse at 45% 20%,#274d51,#112e36 65%,#0b232c)}
+main{width:min(100%,880px)}header,.hud,.tools,.cargo,.actions{display:flex;align-items:center;gap:10px}.brand{display:flex;align-items:center;gap:9px}.seal{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--gold);color:var(--gold);font-size:19px}
+header{justify-content:space-between;margin:0 0 8px}h1{font-size:clamp(19px,2.8vw,29px);letter-spacing:.13em;margin:0;font-weight:750;line-height:1.2}.english{color:#99b6b3;font-size:10px;letter-spacing:.2em}.hud{font-size:12px;font-variant-numeric:tabular-nums;justify-content:end}.hud span{padding-left:10px;border-left:1px solid var(--rim)}.hud b{color:#fff4d7;font-size:16px}
+.chart{position:relative;overflow:hidden;background:#25565f;border:1px solid #547078;border-radius:11px;height:clamp(250px,54svh,450px);box-shadow:0 7px 30px #081c2140}canvas{width:100%;height:100%;display:block;touch-action:manipulation}
+.overlay{position:absolute;inset:0;background:linear-gradient(90deg,#082e38ed 0%,#0c333fdf 34%,#0e3a4290 65%,#0e3a421a 100%);display:grid;align-content:center;justify-items:start;padding:clamp(16px,5vw,55px);gap:9px}.overlay[hidden]{display:none}
+.overlay .kicker{letter-spacing:.15em;font-size:10px;color:#aadcce}.overlay h2{font-family:ui-serif,"Songti SC",SimSun,serif;font-size:clamp(30px,6vw,56px);line-height:1.12;letter-spacing:.08em;margin:0;color:#fff1cc}.overlay p{max-width:32em;margin:0;color:#e3eee4;line-height:1.6;font-size:clamp(12px,1.8vw,15px)}.actions{flex-wrap:wrap;margin-top:5px}
+button{border:1px solid #49696c;background:#234751;color:#ecf7ec;border-radius:7px;font:inherit;font-weight:650;touch-action:manipulation;padding:7px 12px;min-height:40px;cursor:pointer}button:hover{background:#335962}button:focus-visible,summary:focus-visible{outline:3px solid #ffe4a6;outline-offset:1px}.action{color:#173a3c;background:#ffd697;border-color:#ffe4aa}.action:hover{background:#ffe7b9}button:disabled{opacity:.45;cursor:default}
+.deck{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;padding:9px 0 6px}.cargo{gap:6px;flex-wrap:wrap}.label{color:#a9c9c1;font-size:12px}.crate{display:inline-flex;gap:4px;align-items:center;border-radius:4px;border:1px solid currentColor;padding:2px 5px;font-weight:700;font-size:12px}.crate[data-type="orange"]{color:#ffce88}.crate[data-type="ice"]{color:#a3e1ff}.crate[data-type="tea"]{color:#afe1a2}.crate[data-muted]{color:#95a9a5;border-style:dashed}.arrow{color:#799797;font-size:12px}
+.tools{gap:5px}.tools button{white-space:nowrap;font-size:13px}.tools button[aria-pressed=true]{background:#315e5a;box-shadow:inset 0 -2px #9de2c5}
+.log{line-height:1.45;margin:1px 0;font-size:clamp(12px,1.6vw,14px);color:#f4dfb3;min-height:1.45em}.foot{color:#9cb7b3;font-size:11px;margin-top:3px}.foot summary{width:max-content;cursor:pointer}.foot p{margin:5px 0}.foot a{color:#b4dfd2}button small{opacity:.65;font-size:10px}
+@media(max-width:660px){.deck{grid-template-columns:1fr}.tools{display:grid;grid-template-columns:1fr 1.45fr 1fr}.tools button{min-height:42px}.chart{height:clamp(240px,51svh,420px)}.hud{gap:4px}.hud span{padding-left:6px}.cargo{gap:4px}.overlay{background:linear-gradient(90deg,#0a303be8,#0b343edb 62%,#0b343e85)}}
+@media(max-width:395px){header{gap:5px}.seal{display:none}.hud b{font-size:14px}.hud{font-size:10px}.overlay p{line-height:1.45}.cargo .label{font-size:10px}.tools button small{display:none}}
+@media(max-height:450px) and (min-width:661px){body{padding:4px}.chart{height:56svh;min-height:150px}.overlay{gap:3px}.overlay h2{font-size:25px}.overlay p{font-size:12px}.deck{padding-block:4px}}
+</style></head><body><main>
+<header><div class="brand"><div class="seal" aria-hidden="true">⚓</div><div><h1>潮汐货运</h1><div class="english" lang="en">TIDE COURIER</div></div></div><div class="hud"><span>海湾 <b id="leg">1/3</b></span><span>交货 <b id="score">0/3</b></span><span>用油 <b id="fuel">0</b></span></div></header>
+<div class="chart"><canvas id="sea" role="img" aria-label="航海图：点击画面左侧或右侧驾驶，金色箭头标记顺流港"></canvas>
+<section class="overlay" id="overlay"><span class="kicker" id="tide-label">蒲岬群岛 · 晨潮</span><h2 id="headline">三湾急件</h2><p id="brief">三次靠港，送完三箱货。每个码头只收标出的货；主舱只能取最上面一箱。用吊舱移开它，就能换条航线。</p><p id="brief2">左右转舵选港。带箭头的顺流港更省油。</p><div class="actions"><button class="action" id="start">启航</button><button id="change">换潮表</button></div></section></div>
+<div class="deck"><div class="cargo" id="cargo" aria-label="货舱"></div><div class="tools" aria-label="驾驶与移货"><button id="left" aria-label="左舵" disabled>◀ 左舵 <small>A</small></button><button id="hoist" aria-label="移货" disabled>吊舱移货 <small>空格</small></button><button id="right" aria-label="右舵" disabled>右舵 ▶ <small>D</small></button></div></div>
+<p class="log" id="log" role="status">订单会在码头旁显示。三段航程可以反复挑战。</p>
+<details class="foot"><summary>操作与创作来源</summary><p>点画面两侧或用方向键、A / D 转舵，空格或“吊舱移货”暂存／归还顶箱。主舱顶箱和吊舱的箱子均可交付。每次移货耗油 1；顺流港耗油 1，逆流港耗油 3。</p><p>玩法参考 OpenGame / OpenMotion 贡献者的 <a href="https://github.com/nexu-io/opengame/tree/9b1be0ddf5aa3b706e68ed8f07487952fbc6c2f4/templates/games/tidebreaker" target="_blank" rel="noreferrer">Tidebreaker</a> 航线操纵与 <a href="https://github.com/nexu-io/opengame/tree/9b1be0ddf5aa3b706e68ed8f07487952fbc6c2f4/templates/games/sort-stack" target="_blank" rel="noreferrer">Sort Stack</a> 取顶移位。两款上游模板使用 Apache-2.0。本原型的程序、航图和声音独立创作。</p></details>
+</main>
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const canvas=$('sea'), ctx=canvas.getContext('2d');
+const ui={leg:$('leg'),score:$('score'),fuel:$('fuel'),cargo:$('cargo'),log:$('log'),overlay:$('overlay'),start:$('start'),change:$('change'),headline:$('headline'),brief:$('brief'),brief2:$('brief2'),tide:$('tide-label')};
+const cargoTypes={orange:{name:'香橙',mark:'橙',color:'#ffc883'},ice:{name:'冰晶',mark:'冰',color:'#9fdfff'},tea:{name:'新茶',mark:'茶',color:'#afe5a4'}};
+const ports=[['orange','ice'],['orange','tea'],['tea','ice']];
+const forecasts=[{name:'晨潮',favored:[0,1,1]},{name:'晚潮',favored:[1,0,0]}];
+const duration=5.5;
+let state, tideIndex=0, phase='ready', animationTime=0, latest=0, suspended=false, audio;
+function newRun(){return {leg:0,elapsed:0,shipX:.5,heading:0,target:.5,stack:['tea','orange','ice'],sling:null,delivered:0,fuel:0,history:[],wake:[],nextWake:0,arrival:0,last:''};}
+function beep(pitch,kind='sine'){
+  if(!audio||audio.state!=='running')return;
+  const t=audio.currentTime, o=audio.createOscillator(),g=audio.createGain();o.type=kind;o.frequency.setValueAtTime(pitch,t);o.frequency.exponentialRampToValueAtTime(pitch*1.18,t+.10);
+  g.gain.setValueAtTime(.026,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.17);
+}
+function info(s){ui.log.textContent=s;}
+function crate(key){
+  const el=document.createElement('span');el.className='crate';
+  if(key){el.dataset.type=key;el.textContent=cargoTypes[key].mark;}
+  else{el.dataset.muted='';el.textContent='空';}return el;
+}
+function textNode(cls,text){const el=document.createElement('span');el.className=cls;el.textContent=text;return el;}
+function updateUi(){
+  ui.leg.textContent=Math.min(state.leg+1,3)+'/3';ui.score.textContent=state.delivered+'/3';ui.fuel.textContent=String(state.fuel);
+  const contents=[textNode('label','主舱顶')];
+  [...state.stack].reverse().forEach((key,i)=>{if(i)contents.push(textNode('arrow','›'));contents.push(crate(key));});
+  if(!state.stack.length)contents.push(crate(null));
+  contents.push(textNode('label','｜ 吊舱'),crate(state.sling));
+  ui.cargo.replaceChildren(...contents);
+  for(const id of ['left','right','hoist'])$(id).disabled=phase!=='sail';
+  $('hoist').disabled=phase!=='sail'||(!state.stack.length&&!state.sling);
+  $('hoist').innerHTML=(state.sling?'放回顶箱':'吊舱移货')+' <small>空格</small>';
+  $('left').setAttribute('aria-pressed',String(phase==='sail'&&state.target<.45));$('right').setAttribute('aria-pressed',String(phase==='sail'&&state.target>.55));
+  document.body.dataset.phase=phase;document.body.dataset.tide=forecasts[tideIndex].name;
+}
+function portReport(){
+  const p=ports[state.leg],fav=forecasts[tideIndex].favored[state.leg];
+  return '左港收'+cargoTypes[p[0]].name+'，右港收'+cargoTypes[p[1]].name+'。'+(fav?'右':'左')+'港顺流。';
+}
+function start(){
+  try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')void audio.resume().catch(()=>{});}catch{}
+  state=newRun();phase='sail';ui.overlay.hidden=true;info(portReport());updateUi();beep(330);$('left').focus({preventScroll:true});
+}
+function steer(side){if(phase!=='sail')return;state.target=side===0?.24:.76;updateUi();}
+function hoist(){
+  if(phase!=='sail'||(!state.sling&&!state.stack.length))return;
+  if(state.sling){state.stack.push(state.sling);state.sling=null;info('已归还顶箱。'+portReport());}
+  else{state.sling=state.stack.pop();info('吊起'+cargoTypes[state.sling].name+'。'+(state.stack.length?'主舱露出'+cargoTypes[state.stack.at(-1)].name+'。':''));}
+  state.fuel++;beep(520);updateUi();
+}
+function dock(){
+  const side=state.shipX<.4?0:state.shipX>.6?1:null;
+  const cost=side===forecasts[tideIndex].favored[state.leg]?1:3;
+  const wanted=side===null?null:ports[state.leg][side];
+  let ok=false;
+  if(wanted&&state.stack.at(-1)===wanted){state.stack.pop();ok=true;}
+  else if(wanted&&state.sling===wanted){state.sling=null;ok=true;}
+  if(ok)state.delivered++;
+  state.fuel+=cost;state.history.push({bay:state.leg+1,side,order:wanted,delivered:ok,cost});
+  state.last=side===null?'驶过中线，错过码头':ok?cargoTypes[wanted].name+'已交付 · 用油 '+cost:'所需'+cargoTypes[wanted].name+'不在舱顶';
+  phase='dock';state.arrival=.9;beep(ok?720:160);info(state.last);updateUi();
+}
+function finish(){
+  phase='done';ui.overlay.hidden=false;ui.tide.textContent=forecasts[tideIndex].name+' · 航运回执';
+  ui.headline.textContent=state.delivered===3?'三港签收':'返航入港';
+  ui.brief.textContent='交货 '+state.delivered+' / 3　·　总用油 '+state.fuel;
+  ui.brief2.textContent=state.delivered===3?(state.fuel<=4?'顺着潮路完成了整船交付。':'货物齐了。再试试顺流航线，或用吊舱提前腾出货物。'):'查看码头需要的货。吊起顶箱，下面那箱就能交付了。';
+  ui.start.textContent='再跑同潮';ui.change.textContent='换潮再跑';info(state.last);updateUi();ui.start.focus({preventScroll:true});
+}
+function chooseTide(){tideIndex=1-tideIndex;if(phase==='done'){start();return;}ui.tide.textContent='蒲岬群岛 · '+forecasts[tideIndex].name;info('本轮顺流港依次为 '+forecasts[tideIndex].favored.map(n=>n?'右':'左').join(' → ')+'。');updateUi();}
+ui.start.addEventListener('click',start);ui.change.addEventListener('click',chooseTide);
+$('left').addEventListener('click',()=>steer(0));$('right').addEventListener('click',()=>steer(1));$('hoist').addEventListener('click',hoist);
+canvas.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect();steer((e.clientX-r.left)/r.width<.5?0:1)});
+window.addEventListener('keydown',e=>{
+  if(phase!=='sail'||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(['ArrowLeft','KeyA','ArrowRight','KeyD','Space'].includes(e.code)){e.preventDefault();if(e.repeat)return;if(e.code==='Space')hoist();else steer(['ArrowLeft','KeyA'].includes(e.code)?0:1);}
+});
+document.addEventListener('visibilitychange',()=>{suspended=document.hidden;latest=0;});
+let width=1,height=1;
+function resize(){const rect=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,2);width=rect.width;height=rect.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);}
+new ResizeObserver(resize).observe(canvas);resize();
+function random(seed){const n=Math.sin(seed*87.736+23.8)*13703.47;return n-Math.floor(n);}
+function poly(pts,fill,stroke,weight){
+  ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=weight||1;ctx.stroke();}
+}
+function line(x,y,u,v,color,w=1){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke();}
+function shore(side,t){
+  const pts=[],xMax=Math.min(width*.085,64);for(let y=-20;y<=height+26;y+=10){
+    const n=(y/height+t)*8+side*5;const x=xMax*(.48+.17*Math.sin(n)+.17*Math.sin(n*2.3)+.08*Math.cos(n*3));pts.push([side?width-x:x,y]);
+  }
+  for(const [offset,col] of [[10,'#8fc1a752'],[6,'#b1c49a'],[2,'#aaad79'],[-1,'#426954']]){
+    const edge=side?width:0;
+    poly([[edge,-20],...pts.map(([x,y])=>[x+(side?-offset:offset),y]),[edge,height+28]],col);
+  }
+  for(let i=0;i<20;i++){
+    const y=((i*41+t*height*.35)%(height+16))-8;const x=(side?width:0)+(side?-1:1)*(4+random(i+side*42)*xMax*.28);
+    poly([[x,y-4],[x+3,y+2],[x+1,y+3],[x-3,y+2]],i%3?'#527c60':'#71916a');
+  }
+}
+function text(value,x,y,size,color,align='center',weight=600){ctx.font=weight+' '+size+'px "Segoe UI","Microsoft YaHei",sans-serif';ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(value,x,y);}
+function chartDetails(t,travel){
+  const scale=Math.min(1,Math.max(.7,width/700));
+  for(let i=0;i<5;i++){
+    const side=i%2?1:-1;
+    const x=width*(side===1?.91:.09),y=((random(72+i)*height+travel*height*.65)%(height+120))-55;
+    ctx.save();ctx.translate(x,y);ctx.scale(scale*side,scale);ctx.rotate(.28*Math.sin(i+1));
+    for(let ring=3;ring>0;ring--){
+      const length=16+ring*6;
+      ctx.beginPath();ctx.ellipse(0,0,length,4+ring*3,.2,0,Math.PI*2);
+      ctx.fillStyle=ring===3?'#a5d7b618':ring===2?'#a9cd9c2b':'#94bd8d47';ctx.fill();ctx.strokeStyle='#c0dac733';ctx.lineWidth=.75;ctx.stroke();
+    }
+    for(let j=0;j<3;j++){
+      const dx=(j-1)*9,dy=Math.sin(i*2+j*3)*4,sz=7-j;
+      poly([[dx-sz,dy+2],[dx-sz*.4,dy-sz*.65],[dx+sz*.3,dy-sz*.9],[dx+sz,dy+1],[dx+sz*.2,dy+sz*.45]],'#9fae96','#5f8b82',.7);
+      poly([[dx-sz,dy+2],[dx-sz*.4,dy-sz*.65],[dx+sz*.3,dy-sz*.9],[dx,dy+1]],'#c4c7ab');
+    }
+    ctx.restore();
+  }
+  for(let i=0;i<3;i++){
+    const x=width*(.47+i*.035)+Math.sin(t*.14+i)*9,y=height*.22+Math.sin(i*2+t*.19)*9;
+    const wing=2.5+Math.sin(t*2+i)*1.3;
+    ctx.beginPath();ctx.moveTo(x-6,y-wing);ctx.quadraticCurveTo(x-2,y-wing-1,x,y+1);ctx.quadraticCurveTo(x+3,y-wing,x+6,y-wing+.8);ctx.strokeStyle='#e7e0bcaa';ctx.lineWidth=1.35;ctx.stroke();
+  }
+}
+function station(side,y,key,favored){
+  const x=width*(side?.76:.24),scale=Math.min(1.15,Math.max(.68,width/560)),sign=side?1:-1;
+  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+  for(let i=0;i<4;i++){line(sign*(14+i*10),-5,sign*(14+i*10),8,'#1d424c',4);}
+  line(sign*8,0,sign*52,0,'#805e46',10);line(sign*8,-3,sign*52,-3,'#d1aa73',4);
+  const end=sign*49;poly([[end-8,-14],[end+8,-14],[end+8,-1],[end-8,-1]],'#d7cbb4');
+  poly([[end-10,-15],[end,-22],[end+10,-15]],favored?'#c65f45':'#4c7485');line(end,-22,end,-28,'#e4ce9d');
+  const cut=side?-1:1;for(let j=0;j<2;j++){const p=cut*(9+j*8);line(p,-2,p,4,'#ffd394',2);}
+  ctx.restore();
+}
+function ship(x,y,t){
+  const scale=Math.min(1.1,Math.max(.72,width/620));
+  ctx.save();ctx.translate(x,y+Math.sin(t*3.8)*.7);ctx.scale(scale,scale);ctx.rotate(state.heading);
+  poly([[1,-28],[9,-19],[13,-4],[11,21],[-9,24],[-13,4],[-9,-17]],'#082e39a6');
+  poly([[0,-30],[6,-24],[11,-12],[11,12],[7,22],[-7,22],[-11,12],[-11,-12],[-6,-24]],'#efdfaa','#233f3b',1.5);
+  poly([[0,-26],[7,-13],[7,13],[5,17],[-5,17],[-7,13],[-7,-13]],'#ba754d');
+  ctx.fillStyle='#e8dcc3';ctx.fillRect(-8,-14,16,10);ctx.fillStyle='#416a70';ctx.fillRect(-6,-12,12,3);ctx.fillStyle='#355460';ctx.fillRect(-6,-5,12,3);
+  for(let i=0;i<state.stack.length;i++){const k=state.stack[i],yy=9-i*3;ctx.fillStyle=cargoTypes[k].color;ctx.fillRect(-6,yy,7,4);line(-5,yy+1,0,yy+1,'#61583b',.7);}
+  if(state.sling){ctx.fillStyle=cargoTypes[state.sling].color;ctx.fillRect(2,4,6,5);}
+  line(1,-15,1,-26,'#ddd4aa');poly([[1,-25],[8,-23],[1,-21]],'#f87954');
+  ctx.restore();
+}
+function draw(){
+  const t=animationTime,leg=Math.min(2,state.leg),s=phase==='sail'||phase==='dock'?state.elapsed/duration:0;
+  const travel=leg+s,boatY=height*.73,gateY=height*(.17+.56*s),favored=forecasts[tideIndex].favored[leg];
+  const gradient=ctx.createLinearGradient(0,0,width,height);gradient.addColorStop(0,'#367b77');gradient.addColorStop(.55,'#245d67');gradient.addColorStop(1,'#174b59');ctx.fillStyle=gradient;ctx.fillRect(0,0,width,height);
+  const spacing=40;ctx.beginPath();for(let x=0;x<width;x+=spacing){ctx.moveTo(x,0);ctx.lineTo(x,height);}
+  for(let y=(travel*89)%spacing;y<height;y+=spacing){ctx.moveTo(0,y);ctx.lineTo(width,y);}ctx.strokeStyle='#a9cdbd12';ctx.lineWidth=1;ctx.stroke();
+  for(let i=0;i<74;i++){const x=random(i+3)*width;const y=(random(i+101)*height+travel*height*.65+t*(1+i%3))%(height+9)-5;const len=3+random(i+22)*13;ctx.beginPath();ctx.moveTo(x-len*.5,y);ctx.quadraticCurveTo(x,y+2,x+len*.5,y);ctx.strokeStyle=i%3?'#b5ded03d':'#9ad6cb64';ctx.lineWidth=1;ctx.stroke();}
+  shore(0,travel);shore(1,travel);
+  chartDetails(t,travel);
+  for(let side=0;side<2;side++){
+    const x=width*(side?.76:.24),key=ports[leg][side],fav=side===favored;
+    ctx.setLineDash([3,8]);line(x,gateY+3,x,height*.96,'#c7e3c33e',1);ctx.setLineDash([]);
+    station(side,gateY,key,fav);
+    const label=(side?'右港 · ':'左港 · ')+cargoTypes[key].mark+(fav?'  ↑':'');
+    ctx.font='bold 13px sans-serif';const w=ctx.measureText(label).width+16;
+    const ly=Math.max(18,gateY-35);
+    ctx.fillStyle=fav?'#264c47':'#204953';ctx.fillRect(x-w/2,ly-11,w,22);ctx.strokeStyle=fav?'#e8c186':'#9abcb1';ctx.lineWidth=1;ctx.strokeRect(x-w/2+.5,ly-10.5,w-1,21);
+    text(label,x,ly,13,fav?'#ffdaa0':'#d5ecdc');
+  }
+  state.wake.forEach(v=>{const age=t-v.t;const y=boatY+(age*.22+.045)*height;const gap=age*8+4;const alpha=Math.max(0,.48-age*.34);
+    line(v.x*width-gap,y,v.x*width-gap-4,y-4,'rgba(200,236,218,'+alpha+')',1.5);line(v.x*width+gap,y,v.x*width+gap+4,y-4,'rgba(200,236,218,'+alpha+')',1.5);});
+  ship(state.shipX*width,boatY,t);
+  const d=Math.max(0,Math.ceil((1-s)*240));
+  const caption=phase==='dock'?state.last:phase==='sail'?'距靠港 '+d+' m':'蒲岬航道';
+  ctx.font='bold 12px sans-serif';const w=ctx.measureText(caption).width+18;ctx.fillStyle='#163e45de';ctx.fillRect((width-w)/2,height-31,w,23);text(caption,width/2,height-19,12,'#f6e3b2');
+}
+function frame(ms){
+  const dt=latest?Math.min((ms-latest)/1000,.08):0;latest=ms;
+  if(!suspended){
+    animationTime+=dt;
+    if(phase==='sail'){
+      const previous=state.shipX, drift=.011*Math.sin(animationTime*3);
+      state.shipX+=(state.target+drift-state.shipX)*(1-Math.exp(-dt*4.2));
+      state.heading+=(Math.max(-.55,Math.min(.55,(state.shipX-previous)/Math.max(dt,.001)*.46))-state.heading)*(1-Math.exp(-dt*9));
+      state.elapsed=Math.min(duration,state.elapsed+dt);
+      if(state.elapsed>=duration)dock();
+    } else if(phase==='dock'){
+      state.arrival-=dt;if(state.arrival<=0){if(state.leg===2)finish();else{state.leg++;state.elapsed=0;phase='sail';info(state.last+'。'+portReport());updateUi();}}
+    }
+    if(phase==='sail'||phase==='dock'){state.nextWake-=dt;if(state.nextWake<=0){state.nextWake=.07;state.wake.push({x:state.shipX,t:animationTime});}}
+    state.wake=state.wake.filter(v=>animationTime-v.t<1.4);
+    draw();
+  }
+  requestAnimationFrame(frame);
+}
+state=newRun();updateUi();requestAnimationFrame(frame);
+})();
+</script></body></html>
