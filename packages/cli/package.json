@@ -1,0 +1,29 @@
+{
+  "name": "@mixel/cli",
+  "version": "1.0.0",
+  "description": "Mixel game packaging, skills and publishing CLI",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "mixel": "bin/mixel.mjs"
+  },
+  "files": [
+    "bin/mixel.mjs",
+    "dist/mixel.mjs",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md",
+    "README.md"
+  ],
+  "dependencies": {
+    "@mixel/skills": "1.4.0",
+    "@vercel/blob": "2.8.2",
+    "fflate": "^0.8.3",
+    "zod": "^4.6.7"
+  }
+}

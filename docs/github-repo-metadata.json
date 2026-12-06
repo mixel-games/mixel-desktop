@@ -1,0 +1,27 @@
+{
+  "repository": "mixel-games/mixel-desktop",
+  "description": "Open-Source AI Game Studio & 3D Toy Engine (<120MB) — build 2D/3D & multiplayer web games with Claude Code, Codex, Cursor, OpenCode & DeepSeek at 0 credits. 87 craft skills, 3D Designer-Toy Avatars, 3s AI-filled rooms, live tuning, multi-channel export (itch.io, WeChat, TapTap) & 70-80% IAP revshare on mixel.games.",
+  "homepage": "https://mixel.games",
+  "topics": [
+    "ai-game-generator",
+    "ai-game-engine",
+    "ai-agents",
+    "vibe-coding",
+    "claude-code",
+    "codex",
+    "opencode",
+    "deepseek",
+    "mcp",
+    "agent-skills",
+    "threejs",
+    "game-development",
+    "indie-game",
+    "local-first",
+    "3d-avatar",
+    "multiplayer",
+    "wechat-minigame",
+    "itch-io",
+    "electron",
+    "html5-game"
+  ]
+}

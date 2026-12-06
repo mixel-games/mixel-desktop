@@ -1,0 +1,56 @@
+appId: games.mixel.studio
+productName: Mixel Studio
+copyright: Copyright © 2026 Mixel Games
+asar: true
+compression: maximum
+directories:
+  output: release
+files:
+  - dist/**/*
+  - LICENSE
+  - THIRD-PARTY-NOTICES.md
+  - package.json
+  - "!**/node_modules/*/{CHANGELOG.md,README.md,README,readme.md,readme}"
+  - "!**/node_modules/*/{test,__tests__,tests,powered-test,example,examples}"
+  - "!**/node_modules/*.d.ts"
+  - "!**/*.map"
+  - "!src/**"
+  - "!test/**"
+  - "!scripts/**"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: dist/assets/icon.png
+  artifactName: Mixel-Studio-${version}-win-${arch}.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+mac:
+  category: public.app-category.developer-tools
+  target:
+    - target: dmg
+      arch:
+        - arm64
+  icon: dist/assets/icon.png
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  artifactName: Mixel-Studio-${version}-mac-${arch}.${ext}
+linux:
+  category: Development
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  icon: dist/assets/icon.png
+  artifactName: Mixel-Studio-${version}-linux-${arch}.${ext}
+publish:
+  - provider: github
+    owner: mixel-games
+    repo: mixel-desktop
+    releaseType: draft

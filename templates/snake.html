@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>{{TITLE}} · MIXEL</title>
+<style>
+  :root { {{THEME_CSS}} }
+  {{CHROME_CSS}}
+  {{EXTRA_CSS}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div>
+      <div class="brand"><b></b> MIXEL ORIGINAL</div>
+      <div class="name">{{TITLE}}<span>.</span></div>
+    </div>
+    <div class="tag">ARCADE / SNAKE</div>
+  </header>
+  <main class="stage">
+    <canvas id="game" aria-label="{{TITLE}}游戏画面"></canvas>
+    <div class="hud">
+      <div class="score-box">
+        <div class="chip"><small>SCORE</small><strong id="score">0</strong></div>
+        <div class="chip"><small>BEST</small><strong id="best">0</strong></div>
+      </div>
+      <div class="chip"><small>LENGTH</small><strong><em id="length">3</em></strong></div>
+    </div>
+    <div class="mobile-pad" aria-label="方向键">
+      <button class="up" data-dir="up">↑</button><button class="left" data-dir="left">←</button>
+      <button class="down" data-dir="down">↓</button><button class="right" data-dir="right">→</button>
+    </div>
+    <div class="overlay" id="overlay">
+      <div class="panel">
+        <p class="eyebrow" id="overlayEyebrow">MIXEL ORIGINAL · 街机</p>
+        <h1 id="overlayTitle">{{TITLE}}</h1>
+        <p class="desc" id="overlayDesc">{{TAGLINE}}</p>
+        <button class="btn" id="startBtn">开始游戏</button>
+        <p class="keys" id="overlayKeys">方向键 / WASD / 滑动屏幕 · 吃掉光点，别撞墙</p>
+      </div>
+    </div>
+  </main>
+  <div class="foot">
+    <span><span class="dot">●</span> 每一局都是新的</span>
+    <span class="desktop"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 移动 &nbsp;·&nbsp; <kbd>空格</kbd> 暂停</span>
+    <span id="appearance-label">外观：默认</span>
+  </div>
+</div>
+<script>
+{{PAINT_JS}}
+</script>
+<script id="mixel-tuning" type="application/json">
+{
+  "schemaVersion": 1,
+  "title": { "zh-cn": "贪吃蛇手感调参", "en": "Snake Feel Tuner", "ja": "スネーク調整" },
+  "params": [
+    { "key": "speedScale", "label": { "zh-cn": "移动速度倍率", "en": "Speed Multiplier", "ja": "移動速度倍率" }, "type": "number", "min": 0.6, "max": 1.8, "step": 0.05, "unit": "x", "default": 1 },
+    { "key": "scorePerFood", "label": { "zh-cn": "单次吃分", "en": "Points / Food", "ja": "獲得スコア" }, "type": "number", "min": 5, "max": 50, "step": 5, "default": 10 },
+    { "key": "wallWrap", "label": { "zh-cn": "穿墙循环", "en": "Wall Wrap", "ja": "壁ワープ" }, "type": "boolean", "default": false },
+    { "key": "accentColor", "label": { "zh-cn": "主色光效", "en": "Accent Color", "ja": "アクセント色" }, "type": "color", "default": "#d7ff3f" }
+  ],
+  "presets": [
+    { "id": "chill", "label": { "zh-cn": "休闲", "en": "Chill", "ja": "のんびり" }, "values": { "speedScale": 0.75, "scorePerFood": 10, "wallWrap": true } },
+    { "id": "classic", "label": { "zh-cn": "经典", "en": "Classic", "ja": "クラシック" }, "values": { "speedScale": 1, "scorePerFood": 10, "wallWrap": false } },
+    { "id": "turbo", "label": { "zh-cn": "狂飙", "en": "Turbo", "ja": "ターボ" }, "values": { "speedScale": 1.45, "scorePerFood": 20, "wallWrap": false } }
+  ]
+}
+</script>
+<script data-economy="snake-skin">
+(() => {
+  let skin = null, expires = 0, sequence = -1, relayId = null;
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+  const label = document.getElementById('appearance-label');
+  const updateLabel = () => { if (label) label.textContent = skin === 'tidal' ? '外观：潮汐棱镜' : skin === 'sunset' ? '外观：暮光棱镜' : '外观：默认'; };
+  const current = () => { if (skin && performance.now() >= expires) { skin = null; updateLabel(); } return skin; };
+  const ready = () => { if (parent !== window) parent.postMessage({source:'mixel-economy-game',type:'ready',protocolVersion:1,adapterId:'snake-skin',nonce,relayId}, '*'); };
+  window.addEventListener('message', event => {
+    if (parent === window || event.source !== parent) return;
+    const v = event.data;
+    if (!v || v.source !== 'mixel-economy-host' || v.protocolVersion !== 1) return;
+    if (v.type === 'probe') {
+      if (typeof v.relayId !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(v.relayId)) return;
+      if (v.relayId !== relayId) { relayId = v.relayId; skin = null; sequence = -1; expires = 0; updateLabel(); }
+      ready(); return;
+    }
+    if (v.type !== 'appearance' || v.adapterId !== 'snake-skin' || v.nonce !== nonce || !relayId || v.relayId !== relayId || !Number.isSafeInteger(v.sequence) || v.sequence <= sequence || ![null,'tidal','sunset'].includes(v.skin) || !Number.isFinite(v.leaseMs) || v.leaseMs < 0 || v.leaseMs > 15000) return;
+    sequence = v.sequence; skin = v.leaseMs > 0 ? v.skin : null; expires = performance.now() + v.leaseMs; updateLabel();
+  });
+  // Read-only rendering hint, never an inventory, reward or score authority.
+  window.__mixelSnakeAppearance = Object.freeze({current});
+  ready();
+})();
+</script>
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const lengthEl = document.getElementById('length');
+  const overlay = document.getElementById('overlay');
+  const overlayEyebrow = document.getElementById('overlayEyebrow');
+  const overlayTitle = document.getElementById('overlayTitle');
+  const overlayDesc = document.getElementById('overlayDesc');
+  const overlayKeys = document.getElementById('overlayKeys');
+  const startBtn = document.getElementById('startBtn');
+
+  const css = getComputedStyle(document.documentElement);
+  const C = {
+    bg: css.getPropertyValue('--bg').trim() || '#080b05',
+    panel: css.getPropertyValue('--panel').trim() || '#11170b',
+    ink: css.getPropertyValue('--ink').trim() || '#f5ffe6',
+    accent: css.getPropertyValue('--accent').trim() || '#d7ff3f',
+    accent2: css.getPropertyValue('--accent-2').trim() || '#ff6b3d',
+    muted: css.getPropertyValue('--muted').trim() || '#93a47c'
+  };
+  const COLS = 19;
+  // 竖屏时行数会按可用高度变多（见 layoutBoard），横屏恒为 19。
+  let ROWS = 19;
+  const DIFFICULTY = {{DIFFICULTY}};
+  const T_DEF = { speedScale: 1, scorePerFood: 10, wallWrap: false, accentColor: C.accent };
+  const T = typeof NG !== 'undefined' && NG.initTuning ? NG.initTuning(T_DEF, (v) => {
+    if (v.accentColor) { C.accent = v.accentColor; document.documentElement.style.setProperty('--accent', v.accentColor); }
+  }) : T_DEF;
+  const BEST_KEY = 'playlab:snake:best';
+  const LS = window.__playlabStore || { getItem: () => null, setItem: () => {} };
+  let best = Number(LS.getItem(BEST_KEY) || 0);
+  bestEl.textContent = best;
+
+  let W = 0, H = 0, DPR = 1, boardW = 0, boardH = 0, ox = 0, oy = 0, cell = 0;
+  let snake, dir, nextDir, food, score, running, paused, dead, tick, acc, particles, flash, grace;
+  let last = 0;
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    W = rect.width; H = rect.height;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    layoutBoard(rect);
+    // 把实际棋盘几何写到 DOM 上，方便自动审计（scripts/audit-detail-stage.mjs）核对。
+    canvas.dataset.board = [Math.round(ox), Math.round(oy), Math.round(boardW), Math.round(boardH), ROWS].join(",");
+    // 旋转屏幕后网格可能变了：把蛇压回边界内，食物越界就重放一个。
+    if (snake && running) {
+      for (const s of snake) {
+        s.x = Math.min(COLS - 1, Math.max(0, s.x));
+        s.y = Math.min(ROWS - 1, Math.max(0, s.y));
+      }
+      if (!food || food.x > COLS - 2 || food.y > ROWS - 2) placeFood();
+    }
+  }
+
+  /* 棋盘尺寸。
+     横屏沿用老算法：正方形 = min(W,H) - 留白，居中。
+     竖屏不能这么算：宽度就是手机宽度，格子边长已经被 W/19 锁死，
+     正方形棋盘在 532px 高的画布里只有 307px，上下各空 110px —— 看起来
+     「短了一截」。所以竖屏改成「列数不变、行数补满」：格子边长和横屏
+     一致（≈16px），把多出来的高度换成 19→34 行，上下只留 HUD 和方向键
+     真正占用的那两条带。 */
+  function layoutBoard(rect) {
+    if (!(H > W * 1.06)) {
+      ROWS = 19;
+      const size = Math.min(W, H) - Math.min(46, W * 0.08);
+      cell = size / COLS;
+      boardW = boardH = size;
+      ox = (W - size) / 2; oy = (H - size) / 2;
+      return;
+    }
+    const hud = document.querySelector('.hud');
+    const pad = document.querySelector('.mobile-pad');
+    const hr = hud ? hud.getBoundingClientRect() : null;
+    const pr = pad ? pad.getBoundingClientRect() : null;
+    // 棋盘的描边比棋盘本身外扩 10px（NG.table 画的边框），所以留白要把它算进去，
+    // 否则竖屏下描边会贴住画布边缘、顶到 HUD 的胶囊上。
+    const top = hr && hr.height ? Math.max(0, hr.bottom - rect.top) + 14 : 12;
+    const bottom = pr && pr.height ? Math.max(0, rect.bottom - pr.top) + 10 : 16;
+    const side = 12;
+    const availW = Math.max(120, W - side * 2);
+    const availH = Math.max(120, H - top - bottom);
+    let c = availW / COLS;                 // 格子边长先跟宽度走，竖屏下 ≈16px，和横屏一致
+    let rows = Math.floor(availH / c);
+    if (rows < 8) {                        // 极矮的窗口：格子最多压到「够 8 行」，再小就看不清了
+      rows = 8;
+      c = Math.min(c, availH / rows);
+    }
+    ROWS = Math.min(34, rows);
+    if (ROWS * c > availH) c = availH / ROWS;
+    cell = c;
+    boardW = cell * COLS; boardH = cell * ROWS;
+    ox = (W - boardW) / 2;
+    oy = top + Math.max(0, (availH - boardH) / 2);
+  }
+
+  function reset() {
+    const cx = Math.floor(COLS / 2), cy = Math.floor(ROWS / 2);
+    snake = [{x: cx, y: cy}, {x: cx - 1, y: cy}, {x: cx - 2, y: cy}];
+    dir = {x: 1, y: 0}; nextDir = dir;
+    score = 0; running = false; paused = false; dead = false; tick = 0; acc = 0; particles = []; flash = 0; grace = 1.4;
+    placeFood();
+    updateHud();
+  }
+
+  function placeFood() {
+    let tries = 0;
+    do {
+      food = { x: 1 + Math.floor(Math.random() * (COLS - 2)), y: 1 + Math.floor(Math.random() * (ROWS - 2)) };
+      tries++;
+    } while (tries < 300 && snake.some(s => s.x === food.x && s.y === food.y));
+  }
+
+  function updateHud() {
+    scoreEl.textContent = score;
+    if (window.ARCADE) window.ARCADE.score(score);
+    lengthEl.textContent = snake.length;
+    bestEl.textContent = best;
+  }
+
+  function start() {
+    reset(); overlay.classList.add('hidden'); running = true; last = performance.now();
+  }
+  function die() {
+    running = false; dead = true;
+    if (score > best) { best = score; LS.setItem(BEST_KEY, String(best)); }
+    updateHud();
+    if (window.ARCADE) window.ARCADE.gameover(score);
+    overlayEyebrow.textContent = 'GAME OVER · ' + score + ' POINTS';
+    overlayTitle.textContent = score >= best && score > 0 ? '新纪录！' : '再来一局？';
+    overlayDesc.textContent = '你吃到了 ' + score + ' 个光点，蛇身长到了 ' + snake.length + ' 节。';
+    overlayKeys.textContent = '按空格或点击按钮重新开始';
+    startBtn.textContent = '再玩一次';
+    overlay.classList.remove('hidden');
+  }
+
+  function setDir(x, y) {
+    if (!running || paused) return;
+    if (dir.x + x === 0 && dir.y + y === 0) return;
+    nextDir = { x, y };
+  }
+
+  function step() {
+    dir = nextDir;
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+    if (T.wallWrap) {
+      if (head.x < 0) head.x = COLS - 1;
+      else if (head.x >= COLS) head.x = 0;
+      if (head.y < 0) head.y = ROWS - 1;
+      else if (head.y >= ROWS) head.y = 0;
+    }
+    if (head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS || snake.some((s, i) => i < snake.length - 1 && s.x === head.x && s.y === head.y)) {
+      burst(ox + (snake[0].x + .5) * cell, oy + (snake[0].y + .5) * cell, C.accent2, 22);
+      die(); return;
+    }
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) {
+      score += Math.round(T.scorePerFood || 10); flash = 1; burst(ox + (food.x + .5) * cell, oy + (food.y + .5) * cell, C.accent, 18); placeFood(); tone(760, .06, 'square'); tone(1120, .08, 'sine', .018);
+    } else {
+      snake.pop();
+    }
+    if (score > best) { best = score; LS.setItem(BEST_KEY, String(best)); }
+    updateHud();
+  }
+
+  function burst(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, speed = 30 + Math.random() * 180;
+      particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: .5 + Math.random() * .5, max: 1, color, size: 1.5 + Math.random() * 2.5 });
+    }
+  }
+
+  function drawRoundRect(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  function draw() {
+    const skin = window.__mixelSnakeAppearance?.current() || null;
+    const bodyColor = skin === 'tidal' ? '#a4f0ee' : skin === 'sunset' ? '#ffd2a1' : C.accent;
+    const tailColor = skin === 'tidal' ? '#8274db' : skin === 'sunset' ? '#d17db8' : C.accent2;
+    NG.cabinet(ctx, W, H, C);
+    NG.table(ctx, ox, oy, boardW, boardH, C);
+    ctx.fillStyle = NG.hexA(C.accent, .16);
+    for (let x = 1; x < COLS; x++) for (let y = 1; y < ROWS; y++) {
+      ctx.beginPath(); ctx.arc(ox + x * cell, oy + y * cell, 1.1, 0, Math.PI * 2); ctx.fill();
+    }
+    if (running && grace > 0) NG.hint(ctx, H > W * 1.06 ? '滑动屏幕 · 准备出发' : '按方向键 · 准备出发', W / 2, oy + 28, C.ink);
+    if (food) {
+      const fx = ox + (food.x + .5) * cell, fy = oy + (food.y + .5) * cell;
+      const pulse = 1 + Math.sin(performance.now() / 180) * .08;
+      NG.gem(ctx, fx, fy, cell * .34 * pulse, C.accent2, performance.now() / 900);
+    }
+    for (let i = snake.length - 1; i >= 0; i--) {
+      const s = snake[i], t = i / Math.max(1, snake.length - 1);
+      const size = cell * .9;
+      const x = ox + s.x * cell + (cell - size) / 2, y = oy + s.y * cell + (cell - size) / 2;
+      NG.scale(ctx, x, y, size, i === 0 ? bodyColor : NG.mix(bodyColor, tailColor, t * (skin ? .75 : .55)), i === 0, dir);
+      if (skin) {
+        ctx.save(); ctx.strokeStyle = 'rgba(230,250,255,.48)'; ctx.lineWidth = Math.max(1, size * .035);
+        ctx.beginPath(); ctx.moveTo(x + size * .22, y + size * .3); ctx.lineTo(x + size * .36, y + size * .18); ctx.lineTo(x + size * .65, y + size * .18); ctx.stroke(); ctx.restore();
+      }
+    }
+    NG.sparks(ctx, particles);
+    if (flash > 0) { ctx.fillStyle = NG.hexA(C.accent, flash * .12); ctx.fillRect(0, 0, W, H); }
+    if (paused && running) {
+      ctx.fillStyle = NG.hexA('#07090e', .55); ctx.fillRect(0, 0, W, H);
+      NG.plaque(ctx, '已暂停', W / 2, H / 2 - 8, C.accent);
+      NG.hint(ctx, '按空格继续', W / 2, H / 2 + 28, C.ink);
+    }
+  }
+
+  function hexA(hex, alpha) {
+    if (!hex || hex[0] !== '#' || (hex.length !== 7 && hex.length !== 4)) return hex || `rgba(255,255,255,${alpha})`;
+    let h = hex.slice(1); if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    const n = parseInt(h, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+  }
+
+  function mix(a, b, t) {
+    try {
+      const pa = a.replace('#',''), pb = b.replace('#','');
+      const na = parseInt(pa.length === 3 ? pa.split('').map(c=>c+c).join('') : pa, 16);
+      const nb = parseInt(pb.length === 3 ? pb.split('').map(c=>c+c).join('') : pb, 16);
+      const r = Math.round(((na>>16)&255) * (1-t) + ((nb>>16)&255) * t);
+      const g = Math.round(((na>>8)&255) * (1-t) + ((nb>>8)&255) * t);
+      const bl = Math.round((na&255) * (1-t) + (nb&255) * t);
+      return `rgb(${r},${g},${bl})`;
+    } catch { return a; }
+  }
+
+  let audio;
+  function tone(freq, duration, type, gain) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audio.createOscillator(), g = audio.createGain();
+      osc.type = type || 'square'; osc.frequency.value = freq;
+      g.gain.value = gain || .025; g.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + duration);
+      osc.connect(g); g.connect(audio.destination); osc.start(); osc.stop(audio.currentTime + duration);
+    } catch {}
+  }
+
+  function loop(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (running && !paused) {
+      if (grace > 0) {
+        grace = Math.max(0, grace - dt);
+        tick = 0;
+      } else {
+        tick += dt;
+        const baseInterval = Math.max(.07, .17 - DIFFICULTY * .015 + snake.length * .0016);
+        const interval = Math.max(.045, baseInterval / Math.max(0.5, Number(T.speedScale) || 1));
+        if (tick >= interval) { tick = 0; step(); }
+      }
+      for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .96; p.vy *= .96; p.life -= dt; }
+      particles = particles.filter(p => p.life > 0);
+      flash = Math.max(0, flash - dt * 4);
+    }
+    draw(dt);
+    requestAnimationFrame(loop);
+  }
+
+  startBtn.addEventListener('click', start);
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+    const k = e.key.toLowerCase();
+    if (k === 'arrowup' || k === 'w') setDir(0, -1);
+    if (k === 'arrowdown' || k === 's') setDir(0, 1);
+    if (k === 'arrowleft' || k === 'a') setDir(-1, 0);
+    if (k === 'arrowright' || k === 'd') setDir(1, 0);
+    if (k === ' ' && dead) start();
+    else if (k === ' ' && running) paused = !paused;
+  });
+  document.querySelectorAll('.mobile-pad button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const dirs = { up: [0,-1], down: [0,1], left: [-1,0], right: [1,0] };
+      const d = dirs[btn.dataset.dir]; if (d) setDir(d[0], d[1]);
+    });
+  });
+  let touchStart = null;
+  canvas.addEventListener('pointerdown', (e) => { touchStart = { x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!touchStart) return;
+    const dx = e.clientX - touchStart.x, dy = e.clientY - touchStart.y;
+    if (Math.abs(dx) + Math.abs(dy) > 18) {
+      if (Math.abs(dx) > Math.abs(dy)) setDir(dx > 0 ? 1 : -1, 0); else setDir(0, dy > 0 ? 1 : -1);
+    }
+    touchStart = null;
+  });
+  window.addEventListener('resize', resize);
+  resize(); reset(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

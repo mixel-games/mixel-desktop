@@ -1,0 +1,28 @@
+{
+  "name": "@mixel/bridge-core",
+  "version": "1.0.0",
+  "description": "Mixel local compute core: workspace symlink/path guard, Git checkpointing, loopback preview, and BYOA CLI harness drivers.",
+  "license": "MIT",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "files": [
+    "src",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md",
+    "README.md"
+  ],
+  "dependencies": {
+    "@mixel/protocol": "1.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}

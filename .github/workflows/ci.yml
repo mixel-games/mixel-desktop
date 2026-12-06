@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Playwright Chromium for @mixel/skills verification test
+        run: npx playwright-core install chromium
+
+      - name: Open Core & license hygiene audit
+        run: npm run audit
+
+      - name: Typecheck all packages
+        run: npm run typecheck
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build desktop shell & emit SBOM
+        run: npm run build:desktop && npm run audit:desktop

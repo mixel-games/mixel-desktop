@@ -1,0 +1,106 @@
+name: Release Desktop Installers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Pack ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: windows-x64-nsis
+            os: windows-latest
+            packCmd: npm run pack:win
+          - label: macos-arm64-dmg
+            os: macos-14
+            packCmd: npm run pack:mac
+          - label: linux-x64-appimage
+            os: ubuntu-latest
+            packCmd: npm run pack:linux
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Install Playwright Chromium for @mixel/skills verification test
+        run: npx playwright-core install chromium
+
+      - name: Verify Open Core compliance & tests
+        run: npm run audit && npm run typecheck && npm test
+
+      - name: Build & package native installer (< 150 MB)
+        run: ${{ matrix.packCmd }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Verify installer size budget & SBOM
+        run: npm run audit:desktop
+
+      - name: Generate SHA256 checksums
+        shell: bash
+        run: |
+          mkdir -p dist-release
+          find apps/desktop/release -maxdepth 1 -type f \( -name "*.exe" -o -name "*.dmg" -o -name "*.AppImage" -o -name "*.blockmap" -o -name "latest*.yml" \) -exec cp {} dist-release/ \;
+          cp apps/desktop/dist/sbom.json "dist-release/sbom-${{ matrix.label }}.json"
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const crypto = require("node:crypto");
+            const dir = "dist-release";
+            const files = fs.readdirSync(dir).filter(f => !f.startsWith("SHA256SUMS-")).sort();
+            const lines = files.map(f => {
+              const hash = crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, f))).digest("hex");
+              return `${hash}  ${f}`;
+            });
+            fs.writeFileSync(path.join(dir, "SHA256SUMS-${{ matrix.label }}.txt"), lines.join("\n") + "\n");
+          '
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.label }}
+          path: dist-release/*
+
+  publish-draft:
+    name: Create Draft GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Combine SHA256SUMS
+        run: cat artifacts/SHA256SUMS-*.txt | sort -u > artifacts/SHA256SUMS.txt
+
+      - name: Publish Draft Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: artifacts/*

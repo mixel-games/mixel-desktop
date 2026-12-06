@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>{{TITLE}} · MIXEL</title>
+<style>
+  :root { {{THEME_CSS}} }
+  {{CHROME_CSS}}
+  {{EXTRA_CSS}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div>
+      <div class="brand"><b></b> MIXEL ORIGINAL</div>
+      <div class="name">{{TITLE}}<span>.</span></div>
+    </div>
+    <div class="tag">SHOOTER / SURVIVAL</div>
+  </header>
+  <main class="stage">
+    <canvas id="game" aria-label="{{TITLE}}游戏画面"></canvas>
+    <div class="hud">
+      <div class="score-box">
+        <div class="chip"><small>SCORE</small><strong id="score">0</strong></div>
+        <div class="chip"><small>BEST</small><strong id="best">0</strong></div>
+      </div>
+      <div class="chip"><small>HULL</small><div class="lives" id="lives"><i></i><i></i><i></i></div></div>
+    </div>
+    <div class="overlay" id="overlay">
+      <div class="panel">
+        <p class="eyebrow" id="overlayEyebrow">MIXEL ORIGINAL · 射击</p>
+        <h1 id="overlayTitle">{{TITLE}}</h1>
+        <p class="desc" id="overlayDesc">{{TAGLINE}}</p>
+        <button class="btn" id="startBtn">启动飞船</button>
+        <p class="keys" id="overlayKeys">移动鼠标 / 滑动屏幕移动 · 自动开火 · 躲开敌机</p>
+      </div>
+    </div>
+  </main>
+  <div class="foot">
+    <span><span class="dot">▲</span> 自动开火，专注走位</span>
+    <span class="desktop"><kbd>←</kbd> <kbd>→</kbd> / 鼠标移动 &nbsp;·&nbsp; 自动射击 &nbsp;·&nbsp; 敌机撞到会损失船体</span>
+    <span>MIXEL / AI ARCADE</span>
+  </div>
+</div>
+<script>
+{{PAINT_JS}}
+</script>
+<script id="mixel-tuning" type="application/json">
+{
+  "schemaVersion": 1,
+  "title": { "zh-cn": "空战射击调参", "en": "Shooter Feel Tuner", "ja": "シューティング調整" },
+  "params": [
+    { "key": "fireInterval", "label": { "zh-cn": "射击间隔", "en": "Fire Interval", "ja": "連射間隔" }, "type": "number", "min": 0.08, "max": 0.35, "step": 0.01, "unit": "s", "default": 0.18 },
+    { "key": "playerSpeed", "label": { "zh-cn": "战机移速", "en": "Ship Speed", "ja": "自機速度" }, "type": "number", "min": 280, "max": 680, "step": 20, "default": 430 },
+    { "key": "enemySpeedScale", "label": { "zh-cn": "敌机速度倍率", "en": "Enemy Speed", "ja": "敵速度倍率" }, "type": "number", "min": 0.6, "max": 1.8, "step": 0.05, "unit": "x", "default": 1 },
+    { "key": "accentColor", "label": { "zh-cn": "主色光效", "en": "Accent Color", "ja": "アクセント色" }, "type": "color", "default": "#5ce1ff" }
+  ],
+  "presets": [
+    { "id": "bullet-storm", "label": { "zh-cn": "爽感弹幕", "en": "Bullet Storm", "ja": "弾幕連射" }, "values": { "fireInterval": 0.09, "playerSpeed": 560, "enemySpeedScale": 1.1 } },
+    { "id": "classic", "label": { "zh-cn": "经典", "en": "Classic", "ja": "クラシック" }, "values": { "fireInterval": 0.18, "playerSpeed": 430, "enemySpeedScale": 1 } },
+    { "id": "ace", "label": { "zh-cn": "王牌硬核", "en": "Ace Mode", "ja": "エース" }, "values": { "fireInterval": 0.2, "playerSpeed": 500, "enemySpeedScale": 1.5 } }
+  ]
+}
+</script>
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const livesEl = document.getElementById('lives');
+  const overlay = document.getElementById('overlay');
+  const overlayEyebrow = document.getElementById('overlayEyebrow');
+  const overlayTitle = document.getElementById('overlayTitle');
+  const overlayDesc = document.getElementById('overlayDesc');
+  const overlayKeys = document.getElementById('overlayKeys');
+  const startBtn = document.getElementById('startBtn');
+
+  const css = getComputedStyle(document.documentElement);
+  const C = {
+    bg: css.getPropertyValue('--bg').trim() || '#070a1a',
+    panel: css.getPropertyValue('--panel').trim() || '#101630',
+    ink: css.getPropertyValue('--ink').trim() || '#eef1ff',
+    accent: css.getPropertyValue('--accent').trim() || '#8ca7ff',
+    accent2: css.getPropertyValue('--accent-2').trim() || '#ff7ac8',
+    muted: css.getPropertyValue('--muted').trim() || '#8b95bb'
+  };
+  const DIFFICULTY = {{DIFFICULTY}};
+  const T_DEF = { fireInterval: 0.18, playerSpeed: 430, enemySpeedScale: 1, accentColor: C.accent };
+  const T = typeof NG !== 'undefined' && NG.initTuning ? NG.initTuning(T_DEF, (v) => {
+    if (v.accentColor) { C.accent = v.accentColor; document.documentElement.style.setProperty('--accent', v.accentColor); }
+  }) : T_DEF;
+  const BEST_KEY = 'playlab:shooter:best';
+  const LS = window.__playlabStore || { getItem: () => null, setItem: () => {} };
+  let best = Number(LS.getItem(BEST_KEY) || 0);
+  bestEl.textContent = best;
+
+  let W = 0, H = 0, DPR = 1;
+  let player, bullets, enemies, particles, drops, stars, score, lives, running, dead, time, spawnTimer, fireTimer, shake;
+  let last = 0;
+  const keys = {};
+  let pointerX = null;
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    W = rect.width; H = rect.height;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (!running) setup();
+  }
+
+  function setup() {
+    player = { x: W / 2, y: H - 70, r: 15 };
+    bullets = []; enemies = []; particles = []; drops = [];
+    score = 0; lives = 3; running = false; dead = false; time = 0; spawnTimer = .7; fireTimer = 0; shake = 0;
+    stars = Array.from({ length: 72 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: .5 + Math.random() * 1.7, z: .2 + Math.random() * .9, a: .18 + Math.random() * .55 }));
+    updateHud();
+  }
+
+  function updateHud() {
+    scoreEl.textContent = score;
+    if (window.ARCADE) window.ARCADE.score(score);
+    bestEl.textContent = best;
+    livesEl.innerHTML = [0,1,2].map(i => `<i class="${i < lives ? '' : 'off'}"></i>`).join('');
+  }
+
+  function start() {
+    setup(); overlay.classList.add('hidden'); running = true; last = performance.now();
+  }
+
+  function die() {
+    running = false; dead = true; shake = 16;
+    if (score > best) { best = score; LS.setItem(BEST_KEY, String(best)); }
+    updateHud(); burst(player.x, player.y, C.accent, 34, 280);
+    if (window.ARCADE) window.ARCADE.gameover(score);
+    overlayEyebrow.textContent = 'SHIP LOST · ' + score + ' POINTS';
+    overlayTitle.textContent = score >= best && score > 0 ? '王牌飞行员。' : '信号中断。';
+    overlayDesc.textContent = '本次飞行 ' + Math.floor(time) + ' 秒，击毁 ' + enemies.filter(e => e.dead).length + ' 架敌机。';
+    overlayKeys.textContent = '点击按钮，重新起飞';
+    startBtn.textContent = '再次起飞';
+    overlay.classList.remove('hidden');
+  }
+
+  function burst(x, y, color, count, power) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 30 + Math.random() * (power || 200);
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: .35 + Math.random() * .55, max: .9, color, size: 1.5 + Math.random() * 3 });
+    }
+  }
+
+  function spawnEnemy() {
+    const r = Math.random();
+    const type = r < .62 ? 0 : r < .88 ? 1 : 2;
+    const size = type === 0 ? 14 : type === 1 ? 18 : 24;
+    enemies.push({
+      x: 40 + Math.random() * Math.max(40, W - 80),
+      y: -40, r: size, type,
+      vy: (70 + DIFFICULTY * 16 + Math.random() * 45 + time * 1.3) * (type === 2 ? .65 : 1) * (Number(T.enemySpeedScale) || 1),
+      vx: (Math.random() - .5) * (type === 1 ? 80 : 30),
+      hp: type === 2 ? 4 + DIFFICULTY : type === 1 ? 2 : 1,
+      phase: Math.random() * 6, dead: false, hitFlash: 0
+    });
+    spawnTimer = Math.max(.32, .92 - time * .02 - DIFFICULTY * .05) + Math.random() * .4;
+  }
+
+  function fire() {
+    bullets.push({ x: player.x, y: player.y - 20, vy: -620, r: 3.2, dead: false });
+    if (lives > 0 && time > 30 && Math.random() < .18) bullets.push({ x: player.x - 14, y: player.y - 12, vy: -620, r: 2.4, dead: false });
+    tone(900, .03, 'square', .008);
+  }
+
+  function update(dt) {
+    time += dt; shake = Math.max(0, shake - dt * 45);
+    if (pointerX !== null) player.x += (pointerX - player.x) * Math.min(1, dt * 14);
+    if (keys.ArrowLeft || keys.a) player.x -= (Number(T.playerSpeed) || 430) * dt;
+    if (keys.ArrowRight || keys.d) player.x += (Number(T.playerSpeed) || 430) * dt;
+    player.x = clamp(player.x, 24, W - 24);
+    player.y = H - 70;
+
+    fireTimer -= dt;
+    if (fireTimer <= 0) { fire(); fireTimer = Math.max(0.06, Number(T.fireInterval) || .18); }
+
+    for (const b of bullets) { b.y += b.vy * dt; if (b.y < -20) b.dead = true; }
+    bullets = bullets.filter(b => !b.dead);
+
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) spawnEnemy();
+
+    for (const e of enemies) {
+      e.y += e.vy * dt; e.x += Math.sin(time * 2 + e.phase) * e.vx * dt; e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
+      if (e.y - e.r > H + 20) { e.dead = true; continue; }
+      for (const b of bullets) {
+        if (b.dead) continue;
+        if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + b.r) {
+          b.dead = true; e.hp -= 1; e.hitFlash = 1;
+          burst(b.x, b.y, C.accent2, 5, 90);
+          if (e.hp <= 0) {
+            e.dead = true; score += e.type === 2 ? 80 : e.type === 1 ? 40 : 20;
+            if (score > best) { best = score; LS.setItem(BEST_KEY, String(best)); }
+            burst(e.x, e.y, e.type === 2 ? C.accent2 : C.accent, e.type === 2 ? 22 : 12, 240);
+            shake = e.type === 2 ? 7 : 2;
+            if (Math.random() < .04) drops.push({ x: e.x, y: e.y, r: 8, vy: 65, phase: Math.random() * 6 });
+            tone(e.type === 2 ? 150 : 260, .09, 'sawtooth', .02);
+          }
+          break;
+        }
+      }
+      if (!e.dead && Math.hypot(player.x - e.x, player.y - e.y) < player.r + e.r - 3) {
+        e.dead = true; loseHull();
+        if (!running) return;
+      }
+    }
+    enemies = enemies.filter(e => !e.dead);
+    for (const d of drops) { d.y += d.vy * dt; d.phase += dt * 3; if (d.y > H + 20) d.dead = true; }
+    drops = drops.filter(d => {
+      if (Math.hypot(player.x - d.x, player.y - d.y) < player.r + d.r + 6) { lives = Math.min(3, lives + 1); updateHud(); burst(d.x, d.y, C.accent, 12, 150); tone(1040, .1, 'sine', .025); return false; }
+      return !d.dead;
+    });
+
+    for (const s of stars) { s.y += (18 + s.z * 42) * dt; if (s.y > H) { s.y = -2; s.x = Math.random() * W; } }
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .98; p.vy *= .98; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    updateHud();
+  }
+
+  function loseHull() {
+    lives -= 1; shake = 12; updateHud(); burst(player.x, player.y, C.accent2, 18, 220); tone(110, .2, 'sawtooth', .035);
+    if (lives <= 0) die();
+  }
+
+  function hexA(hex, alpha) {
+    if (!hex || hex[0] !== '#' || (hex.length !== 7 && hex.length !== 4)) return `rgba(255,255,255,${alpha})`;
+    let h = hex.slice(1); if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    const n = parseInt(h, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+  }
+
+  function drawShip(x, y, r, angle) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle || 0);
+    ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * .8, r * .72); ctx.lineTo(0, r * .36); ctx.lineTo(-r * .8, r * .72); ctx.closePath();
+    ctx.fill(); ctx.restore();
+  }
+
+  function draw() {
+    ctx.clearRect(-40, -40, W + 80, H + 80);
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+    NG.cabinet(ctx, W, H, C);
+    NG.stars(ctx, stars, C.ink);
+    for (const d of drops) NG.gem(ctx, d.x, d.y + Math.sin(d.phase) * 3, d.r, C.accent, d.phase);
+    for (const e of enemies) {
+      const color = e.hitFlash > 0 ? C.ink : e.type === 2 ? C.accent2 : e.type === 1 ? C.accent : C.muted;
+      if (e.type === 2) NG.rock(ctx, e.x, e.y, e.r, color, e.x * .01);
+      else NG.foe(ctx, e.x, e.y, e.r, color);
+    }
+    for (const b of bullets) NG.bolt(ctx, b.x, b.y, b.r, C.accent);
+    NG.ship(ctx, player.x, player.y, player.r * 1.65, C.accent, C.ink);
+    NG.sparks(ctx, particles);
+    ctx.restore();
+  }
+
+  let audio;
+  function tone(freq, duration, type, gain) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audio.createOscillator(), g = audio.createGain();
+      osc.type = type || 'square'; osc.frequency.value = freq;
+      g.gain.value = gain || .015; g.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + duration);
+      osc.connect(g); g.connect(audio.destination); osc.start(); osc.stop(audio.currentTime + duration);
+    } catch {}
+  }
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function loop(now) {
+    const dt = Math.min(.033, (now - last) / 1000); last = now;
+    if (running) update(dt); else {
+      for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+      particles = particles.filter(p => p.life > 0);
+      for (const s of stars) { s.y += (18 + s.z * 42) * dt; if (s.y > H) { s.y = -2; s.x = Math.random() * W; } }
+    }
+    draw(); requestAnimationFrame(loop);
+  }
+
+  startBtn.addEventListener('click', start);
+  window.addEventListener('keydown', (e) => {
+    keys[e.key] = true;
+    if (['ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+    if (e.key === ' ' && dead) start();
+  });
+  window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+  canvas.addEventListener('pointermove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    pointerX = e.clientX - rect.left;
+  });
+  canvas.addEventListener('pointerleave', () => { pointerX = null; });
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!running && !dead) return;
+    const rect = canvas.getBoundingClientRect(); pointerX = e.clientX - rect.left;
+  });
+  window.addEventListener('resize', resize);
+  resize(); setup(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

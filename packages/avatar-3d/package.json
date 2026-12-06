@@ -1,0 +1,45 @@
+{
+  "name": "@mixel/avatar-3d",
+  "version": "0.1.0",
+  "description": "Mixel Direction A+ Designer Vinyl Toy modular 3D avatar renderer, sockets, HDR brick kit, and animation state machine for Three.js.",
+  "type": "module",
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mixel-games/mixel-desktop.git",
+    "directory": "packages/avatar-3d"
+  },
+  "homepage": "https://github.com/mixel-games/mixel-desktop#readme",
+  "keywords": [
+    "mixel",
+    "threejs",
+    "avatar",
+    "3d",
+    "vinyl-toy",
+    "webgpu",
+    "webgl",
+    "gamedev"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "peerDependencies": {
+    "three": ">=0.170.0 <0.190.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --import tsx --test test/*.test.ts"
+  }
+}

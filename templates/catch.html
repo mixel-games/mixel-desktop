@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>{{TITLE}} · MIXEL</title>
+<style>
+  :root { {{THEME_CSS}} }
+  {{CHROME_CSS}}
+  {{EXTRA_CSS}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div>
+      <div class="brand"><b></b> MIXEL ORIGINAL</div>
+      <div class="name">{{TITLE}}<span>.</span></div>
+    </div>
+    <div class="tag">CASUAL / CATCH</div>
+  </header>
+  <main class="stage">
+    <canvas id="game" aria-label="{{TITLE}}游戏画面"></canvas>
+    <div class="hud">
+      <div class="score-box">
+        <div class="chip"><small>SCORE</small><strong id="score">0</strong></div>
+        <div class="chip"><small>BEST</small><strong id="best">0</strong></div>
+      </div>
+      <div class="chip"><small>HULL</small><div class="lives" id="lives"><i></i><i></i><i></i></div></div>
+    </div>
+    <div class="overlay" id="overlay">
+      <div class="panel">
+        <p class="eyebrow" id="overlayEyebrow">MIXEL ORIGINAL · 休闲</p>
+        <h1 id="overlayTitle">{{TITLE}}</h1>
+        <p class="desc" id="overlayDesc">{{TAGLINE}}</p>
+        <button class="btn" id="startBtn">开始打捞</button>
+        <p class="keys" id="overlayKeys">移动鼠标 / 滑动屏幕左右移动 · 接住星光，躲开陨石</p>
+      </div>
+    </div>
+  </main>
+  <div class="foot">
+    <span><span class="dot">✦</span> 连击越高，星光越值钱</span>
+    <span class="desktop"><kbd>←</kbd> <kbd>→</kbd> 移动 &nbsp;·&nbsp; 接住 ✦ 得分 &nbsp;·&nbsp; 避开 ✹</span>
+    <span>MIXEL / AI ARCADE</span>
+  </div>
+</div>
+<script>
+{{PAINT_JS}}
+</script>
+<script id="mixel-tuning" type="application/json">
+{
+  "schemaVersion": 1,
+  "title": { "zh-cn": "接星打捞调参", "en": "Star Catch Tuner", "ja": "スターキャッチ調整" },
+  "params": [
+    { "key": "fallSpeedScale", "label": { "zh-cn": "下落速度倍率", "en": "Fall Speed", "ja": "落下速度" }, "type": "number", "min": 0.6, "max": 1.8, "step": 0.05, "unit": "x", "default": 1 },
+    { "key": "catcherScale", "label": { "zh-cn": "接盘宽度", "en": "Catcher Width", "ja": "キャッチャー幅" }, "type": "number", "min": 0.7, "max": 1.7, "step": 0.05, "unit": "x", "default": 1 },
+    { "key": "bombRate", "label": { "zh-cn": "炸弹比例", "en": "Bomb Ratio", "ja": "爆弾率" }, "type": "number", "min": 0.05, "max": 0.45, "step": 0.02, "default": 0.16 },
+    { "key": "moveSpeed", "label": { "zh-cn": "船体移速", "en": "Move Speed", "ja": "移動速度" }, "type": "number", "min": 360, "max": 820, "step": 20, "default": 560 },
+    { "key": "accentColor", "label": { "zh-cn": "主色光效", "en": "Accent Color", "ja": "アクセント色" }, "type": "color", "default": "#46f0d2" }
+  ],
+  "presets": [
+    { "id": "cozy", "label": { "zh-cn": "治愈轻松", "en": "Cozy", "ja": "まったり" }, "values": { "fallSpeedScale": 0.75, "catcherScale": 1.4, "bombRate": 0.08, "moveSpeed": 620 } },
+    { "id": "classic", "label": { "zh-cn": "经典", "en": "Classic", "ja": "クラシック" }, "values": { "fallSpeedScale": 1, "catcherScale": 1, "bombRate": 0.16, "moveSpeed": 560 } },
+    { "id": "meteor", "label": { "zh-cn": "流星暴雨", "en": "Meteor Rush", "ja": "流星ラッシュ" }, "values": { "fallSpeedScale": 1.45, "catcherScale": 0.85, "bombRate": 0.3, "moveSpeed": 700 } }
+  ]
+}
+</script>
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const livesEl = document.getElementById('lives');
+  const overlay = document.getElementById('overlay');
+  const overlayEyebrow = document.getElementById('overlayEyebrow');
+  const overlayTitle = document.getElementById('overlayTitle');
+  const overlayDesc = document.getElementById('overlayDesc');
+  const overlayKeys = document.getElementById('overlayKeys');
+  const startBtn = document.getElementById('startBtn');
+
+  const css = getComputedStyle(document.documentElement);
+  const C = {
+    bg: css.getPropertyValue('--bg').trim() || '#031b20',
+    panel: css.getPropertyValue('--panel').trim() || '#082a30',
+    ink: css.getPropertyValue('--ink').trim() || '#e8fff9',
+    accent: css.getPropertyValue('--accent').trim() || '#4bf5cf',
+    accent2: css.getPropertyValue('--accent-2').trim() || '#ffd166',
+    muted: css.getPropertyValue('--muted').trim() || '#7bb3ad'
+  };
+  const DIFFICULTY = {{DIFFICULTY}};
+  const T_DEF = { fallSpeedScale: 1, catcherScale: 1, bombRate: 0.16, moveSpeed: 560, accentColor: C.accent };
+  const T = typeof NG !== 'undefined' && NG.initTuning ? NG.initTuning(T_DEF, (v) => {
+    if (v.accentColor) { C.accent = v.accentColor; document.documentElement.style.setProperty('--accent', v.accentColor); }
+    if (catcher && W > 0) {
+      catcher.w = Math.round(92 * (Number(v.catcherScale) || 1));
+      catcher.x = clamp(catcher.x, 8, W - catcher.w - 8);
+    }
+  }) : T_DEF;
+  const BEST_KEY = 'playlab:catch:best';
+  const LS = window.__playlabStore || { getItem: () => null, setItem: () => {} };
+  let best = Number(LS.getItem(BEST_KEY) || 0);
+  bestEl.textContent = best;
+
+  let W = 0, H = 0, DPR = 1;
+  let catcher, items, particles, texts, stars, score, lives, combo, spawnTimer, speed, running, dead, time, shake, flash;
+  let last = 0;
+  const keys = {};
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    W = rect.width; H = rect.height;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (!running) setup();
+  }
+
+  function setup() {
+    const cw = Math.round(92 * (Number(T.catcherScale) || 1));
+    catcher = { x: W / 2 - cw / 2, y: H - 76, w: cw, h: 22, target: W / 2 };
+    items = []; particles = []; texts = []; score = 0; lives = 3; combo = 0; spawnTimer = .7; speed = 150 + DIFFICULTY * 26; running = false; dead = false; time = 0; shake = 0; flash = 0;
+    stars = Array.from({ length: 44 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: .6 + Math.random() * 1.5, a: .15 + Math.random() * .4, z: .2 + Math.random() * .8 }));
+    updateHud();
+  }
+
+  function updateHud() {
+    scoreEl.textContent = score;
+    if (window.ARCADE) window.ARCADE.score(score);
+    bestEl.textContent = best;
+    livesEl.innerHTML = [0,1,2].map(i => `<i class="${i < lives ? '' : 'off'}"></i>`).join('');
+  }
+
+  function start() {
+    setup(); overlay.classList.add('hidden'); running = true; last = performance.now();
+  }
+
+  function die() {
+    running = false; dead = true; shake = 12;
+    if (score > best) { best = score; LS.setItem(BEST_KEY, String(best)); }
+    updateHud();
+    if (window.ARCADE) window.ARCADE.gameover(score);
+    overlayEyebrow.textContent = 'SALVAGE ENDED · ' + score + ' POINTS';
+    overlayTitle.textContent = score >= best && score > 0 ? '打捞纪录！' : '船体受损。';
+    overlayDesc.textContent = '你带回了 ' + score + ' 点星光能量，最高连击 ' + Math.max(1, combo) + '。';
+    overlayKeys.textContent = '点击按钮，重新出发';
+    startBtn.textContent = '再来一次';
+    overlay.classList.remove('hidden');
+  }
+
+  function burst(x, y, color, count, power) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 30 + Math.random() * (power || 180);
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, life: .4 + Math.random() * .6, max: 1, color, size: 1.5 + Math.random() * 3 });
+    }
+  }
+
+  function floatText(x, y, text, color) {
+    texts.push({ x, y, text, color, life: 1, max: 1 });
+  }
+
+  function spawn() {
+    const baseBomb = Number(T.bombRate);
+    const bombChance = Math.min(.55, (Number.isFinite(baseBomb) ? baseBomb : .16) + time * .012 + DIFFICULTY * .025);
+    const bomb = Math.random() < bombChance;
+    items.push({ x: 30 + Math.random() * Math.max(1, W - 60), y: -30, r: bomb ? 12 : 11, vy: speed * (.7 + Math.random() * .4), spin: Math.random() * Math.PI, bomb, phase: Math.random() * 6 });
+    spawnTimer = Math.max(.32, .95 - time * .018) + Math.random() * .35;
+  }
+
+  function update(dt) {
+    time += dt;
+    speed = (150 + DIFFICULTY * 26 + time * 6) * (Number(T.fallSpeedScale) || 1);
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) spawn();
+
+    const moveSpeed = (Number(T.moveSpeed) || 560) * dt;
+    if (keys.ArrowLeft || keys.a) catcher.target -= moveSpeed;
+    if (keys.ArrowRight || keys.d) catcher.target += moveSpeed;
+    catcher.target = clamp(catcher.target, catcher.w / 2 + 6, W - catcher.w / 2 - 6);
+    catcher.x += (catcher.target - catcher.w / 2 - catcher.x) * Math.min(1, dt * 16);
+    catcher.x = clamp(catcher.x, 8, W - catcher.w - 8);
+
+    for (const item of items) {
+      item.y += item.vy * dt; item.spin += dt * 1.4; item.phase += dt * 3;
+      if (item.y > H + 40) {
+        if (!item.bomb) { combo = 0; }
+        item.dead = true; continue;
+      }
+      const inX = item.x > catcher.x - item.r && item.x < catcher.x + catcher.w + item.r;
+      const inY = item.y + item.r > catcher.y && item.y - item.r < catcher.y + catcher.h + 10;
+      if (inX && inY && !item.dead) {
+        item.dead = true;
+        if (item.bomb) {
+          lives -= 1; combo = 0; shake = 12; flash = .5;
+          burst(item.x, item.y, C.accent2, 22, 240); tone(120, .18, 'sawtooth', .035);
+          if (lives <= 0) { updateHud(); die(); return; }
+        } else {
+          combo += 1;
+          const value = 10 + Math.min(40, combo * 2);
+          score += value;
+          if (score > best) { best = score; LS.setItem(BEST_KEY, String(best)); }
+          floatText(item.x, item.y, '+' + value, C.accent);
+          burst(item.x, item.y, C.accent, 10, 140); tone(600 + combo * 30, .05, 'sine', .018);
+        }
+        updateHud();
+      }
+    }
+    items = items.filter(item => !item.dead);
+
+    for (const s of stars) { s.y += (20 + s.z * 30) * dt; if (s.y > H) { s.y = -2; s.x = Math.random() * W; } }
+    for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.life -= dt; }
+    particles = particles.filter(p => p.life > 0);
+    for (const t of texts) { t.y -= 38 * dt; t.life -= dt; }
+    texts = texts.filter(t => t.life > 0);
+    shake = Math.max(0, shake - dt * 36);
+    flash = Math.max(0, flash - dt * 2.5);
+  }
+
+  function hexA(hex, alpha) {
+    if (!hex || hex[0] !== '#' || (hex.length !== 7 && hex.length !== 4)) return `rgba(255,255,255,${alpha})`;
+    let h = hex.slice(1); if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    const n = parseInt(h, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+  }
+
+  function drawStar(x, y, r, points, inner) {
+    ctx.beginPath();
+    for (let i = 0; i < points * 2; i++) {
+      const radius = i % 2 === 0 ? r : r * (inner || .45);
+      const a = (i * Math.PI) / points - Math.PI / 2;
+      const px = x + Math.cos(a) * radius, py = y + Math.sin(a) * radius;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  function draw() {
+    ctx.clearRect(-40, -40, W + 80, H + 80);
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+    NG.cabinet(ctx, W, H, C);
+    const sea = ctx.createLinearGradient(0, H * .72, 0, H);
+    sea.addColorStop(0, NG.hexA(C.accent, 0));
+    sea.addColorStop(0.35, NG.hexA(C.accent, .16));
+    sea.addColorStop(1, NG.hexA(C.accent2, .22));
+    ctx.fillStyle = sea;
+    ctx.fillRect(0, H * .72, W, H * .28);
+    NG.stars(ctx, stars, C.ink);
+    for (const item of items) {
+      if (item.bomb) NG.meteor(ctx, item.x, item.y, item.r, C.accent2, item.spin);
+      else NG.gem(ctx, item.x, item.y + Math.sin(item.phase) * 2, item.r, C.accent, item.spin * .4);
+    }
+    NG.skiff(ctx, catcher.x, catcher.y, catcher.w, catcher.h, C.ink, C.accent);
+    NG.sparks(ctx, particles);
+    ctx.font = '800 16px "Segoe UI", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    for (const t of texts) {
+      ctx.globalAlpha = Math.min(1, t.life * 2);
+      ctx.fillStyle = t.color;
+      ctx.fillText(t.text, t.x, t.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'left';
+    if (combo > 1 && running) NG.plaque(ctx, 'COMBO ×' + combo, W / 2, 78, C.accent2);
+    if (flash > 0) { ctx.fillStyle = NG.hexA(C.accent2, flash * .2); ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
+  }
+
+  let audio;
+  function tone(freq, duration, type, gain) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audio.createOscillator(), g = audio.createGain();
+      osc.type = type || 'square'; osc.frequency.value = freq;
+      g.gain.value = gain || .02; g.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + duration);
+      osc.connect(g); g.connect(audio.destination); osc.start(); osc.stop(audio.currentTime + duration);
+    } catch {}
+  }
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function loop(now) {
+    const dt = Math.min(.033, (now - last) / 1000); last = now;
+    if (running) update(dt); else {
+      for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+      particles = particles.filter(p => p.life > 0);
+      for (const t of texts) { t.y -= 38 * dt; t.life -= dt; }
+      texts = texts.filter(t => t.life > 0);
+    }
+    draw(); requestAnimationFrame(loop);
+  }
+
+  startBtn.addEventListener('click', start);
+  window.addEventListener('keydown', (e) => {
+    keys[e.key] = true;
+    if (['ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+    if (e.key === ' ' && dead) start();
+  });
+  window.addEventListener('keyup', (e) => { keys[e.key] = false; });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!catcher) return;
+    const rect = canvas.getBoundingClientRect();
+    catcher.target = clamp(e.clientX - rect.left, 52, W - 52);
+  });
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!running) return;
+    const rect = canvas.getBoundingClientRect();
+    catcher.target = clamp(e.clientX - rect.left, 52, W - 52);
+  });
+  window.addEventListener('resize', resize);
+  resize(); setup(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
