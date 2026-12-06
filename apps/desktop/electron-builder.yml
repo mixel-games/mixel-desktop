@@ -43,6 +43,7 @@ mac:
   gatekeeperAssess: false
   artifactName: Mixel-Studio-${version}-mac-${arch}.${ext}
 linux:
+  executableName: mixel-studio
   category: Development
   target:
     - target: AppImage
