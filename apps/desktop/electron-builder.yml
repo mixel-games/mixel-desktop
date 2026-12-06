@@ -1,6 +1,7 @@
 appId: games.mixel.studio
 productName: Mixel Studio
 copyright: Copyright © 2026 Mixel Games
+electronVersion: "44.12.1"
 asar: true
 compression: maximum
 directories:

@@ -21,7 +21,7 @@ jobs:
             os: windows-latest
             packCmd: npm run pack:win
           - label: macos-arm64-dmg
-            os: macos-14
+            os: macos-latest
             packCmd: npm run pack:mac
           - label: linux-x64-appimage
             os: ubuntu-latest
